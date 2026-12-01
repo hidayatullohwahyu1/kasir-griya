@@ -90,4 +90,5 @@ Di `publish.ps1`: `dotnet publish -c Release -r win-x64 --self-contained false -
 | T8 cache font: hanya churn GC kecil | **Dibatalkan**. |
 | Cek layar 1366x768 | **Diterapkan** dan diuji dengan screenshot di layar 1366x768 @100%: dashboard otomatis penuh layar, baris kartu bayar tidak terpotong, TOTAL kasir mengecil otomatis, daftar tombol pintas disembunyikan bila tidak muat, jendela lebih besar dari layar dikecilkan. |
 | Dialog kasir keyboard-first | **Diterapkan** dan diuji: `UI/Dialog.cs` menggantikan semua MessageBox di layar Kasir (Y = ya, Esc/T = tidak, panah kiri/kanan); konfirmasi yang membuang data menyorot "Kembali" sehingga Enter pemindai tidak menghapus keranjang. Dialog Bayar: F1 Tunai, F2 Transfer, F3 QRIS, F4 bayar sebagian, F5 uang pas, Esc batal. |
-| Skala 125%, pengukuran kecepatan | **Ditunda**: perlu PC toko asli. |
+| Skala 125% | **Diterapkan, belum diuji di 125%**: `AutoScaleMode.Dpi` di `ThemedForm` (ukuran ditulis untuk 96 DPI), dialog yang lebih tinggi dari layar dikecilkan + scroll, `Dialog.cs` menghitung ukuran dari DPI. Di 100% tampilan terbukti tidak berubah. |
+| Pengukuran kecepatan | **Ditunda**: perlu PC toko asli. |

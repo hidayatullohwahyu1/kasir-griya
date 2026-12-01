@@ -19,6 +19,10 @@ public class ThemedForm : Form
     public ThemedForm()
     {
         DoubleBuffered = true;
+        // Semua ukuran di kode ditulis untuk skala 100% (96 DPI). Dengan ini WinForms memperbesar kotak, tombol,
+        // dan jarak sesuai skala Windows (125%, 150%) sehingga ikut membesar bersama hurufnya dan teks tidak terpotong.
+        AutoScaleDimensions = new SizeF(96F, 96F);
+        AutoScaleMode = AutoScaleMode.Dpi;
         if (Frameless)
         {
             FormBorderStyle = FormBorderStyle.None;
@@ -100,6 +104,8 @@ public class ThemedForm : Form
         if (Width <= wa.Width && Height <= wa.Height) return;
         Size = new Size(Math.Min(Width, wa.Width), Math.Min(Height, wa.Height));
         Location = new Point(wa.Left + (wa.Width - Width) / 2, wa.Top + (wa.Height - Height) / 2);
+        // Isi yang tidak muat tetap bisa dicapai dengan scroll (dialog berukuran tetap tidak ikut menata ulang isinya).
+        if (!Frameless) AutoScroll = true;
     }
 
     // Tepi jendela tanpa border tetap bisa ditarik untuk mengubah ukuran.
