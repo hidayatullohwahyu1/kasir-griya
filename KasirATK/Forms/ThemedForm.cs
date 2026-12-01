@@ -78,12 +78,28 @@ public class ThemedForm : Form
     {
         base.OnLoad(e);
         UiKit.Apply(this);
+        FitToScreen();
         if (Frameless)
         {
             var bar = new TitleBar(this, Text, ShowMinimize, ShowMaximize);
             Controls.Add(bar);
             bar.SendToBack();                        // paling belakang = diatur paling dulu = paling atas
         }
+    }
+
+    /// <summary>
+    /// Jendela yang lebih besar dari layar (mis. dialog 640 px di layar 768 px dengan taskbar, atau skala 125%)
+    /// dikecilkan agar muat dan diletakkan di tengah, sehingga tombol Simpan/OK di bawah tidak hilang.
+    /// </summary>
+    private void FitToScreen()
+    {
+        if (WindowState != FormWindowState.Normal) return;
+        var wa = Screen.FromPoint(Cursor.Position).WorkingArea;
+        if (MinimumSize.Width > wa.Width || MinimumSize.Height > wa.Height)
+            MinimumSize = new Size(Math.Min(MinimumSize.Width, wa.Width), Math.Min(MinimumSize.Height, wa.Height));
+        if (Width <= wa.Width && Height <= wa.Height) return;
+        Size = new Size(Math.Min(Width, wa.Width), Math.Min(Height, wa.Height));
+        Location = new Point(wa.Left + (wa.Width - Width) / 2, wa.Top + (wa.Height - Height) / 2);
     }
 
     // Tepi jendela tanpa border tetap bisa ditarik untuk mengubah ukuran.

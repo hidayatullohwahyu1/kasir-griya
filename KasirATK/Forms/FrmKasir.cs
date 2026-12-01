@@ -63,12 +63,12 @@ public class FrmKasir : ThemedForm
     };
     private readonly Label _lblHint = new()
     {
-        AutoSize = false, Width = 340, Height = 58, ForeColor = Theme.TextMuted, Font = Theme.Small, UseMnemonic = false, Tag = "ui"
+        AutoSize = false, Width = 340, Height = 48, ForeColor = Theme.TextMuted, Font = Theme.Small, UseMnemonic = false, Tag = "ui"
     };
     private readonly Button _btnPay = UiKit.MakeButton("BAYAR  (F9)", BtnKind.Primary, 64, new Font(Theme.FontName, 15f, FontStyle.Bold));
     private readonly Button _btnCancel = UiKit.MakeButton("Batal", BtnKind.Danger, 40);
     private readonly Button _btnPrint = UiKit.MakeButton("Cetak nota  F11", BtnKind.Secondary, 40);
-    private readonly Button _btnQty = UiKit.MakeButton("Ubah jumlah  F7", BtnKind.Secondary, 36, Theme.Body);
+    private readonly Button _btnQty = UiKit.MakeButton("Jumlah  F7", BtnKind.Secondary, 36, Theme.Body);
     private readonly Button _btnDisc = UiKit.MakeButton("Diskon  F8", BtnKind.Secondary, 36, Theme.Body);
     private readonly Button _btnDel = UiKit.MakeButton("Hapus baris", BtnKind.Secondary, 36, Theme.Body);
 
@@ -170,12 +170,16 @@ public class FrmKasir : ThemedForm
 
         flow.Controls.Add(_lblChange);
         flow.Controls.Add(_lblHint);
-        flow.Controls.Add(new Label
+        flow.Controls.Add(_lblKeys = new Label
         {
-            AutoSize = false, Width = 340, Height = 135, ForeColor = Theme.TextMuted, Font = Theme.Small, UseMnemonic = false, Tag = "ui",
+            AutoSize = false, Width = 340, Height = 84, ForeColor = Theme.TextMuted, Font = Theme.Small, UseMnemonic = false, Tag = "ui",
             Text = "F2 cari  •  F3 pilih jasa  •  F4 pelanggan\nF5 satuan  •  F6 ubah harga (Pemilik)\nF7 / klik sel kuning = ubah jumlah\nF8 diskon  •  F9 bayar  •  F10 item manual (Pemilik)\nF11 cetak nota  •  Del hapus baris  •  Esc kosongkan / tutup"
         });
         card.Controls.Add(flow);
+        // Layar pendek (1366x768, mode pesanan, skala 125%): daftar tombol pintas disembunyikan bila tidak muat,
+        // supaya tombol BAYAR, kembalian, dan pesan tetap terlihat utuh.
+        flow.Resize += (_, _) => FitSummary(flow);
+        flow.Layout += (_, _) => FitSummary(flow);
         rightWrap.Controls.Add(card);
 
         Controls.Add(left);
@@ -223,6 +227,25 @@ public class FrmKasir : ThemedForm
             if (CashService.GetOpenShift() == null)
                 SetHint("PERINGATAN: kas belum dibuka. Buka di menu Kas harian agar uang tunai tercatat di laporan kas.");
         };
+    }
+
+    private Label? _lblKeys;
+    private bool _fitting;
+
+    private void FitSummary(FlowLayoutPanel flow)
+    {
+        if (_fitting || _lblKeys == null) return;
+        _fitting = true;
+        try
+        {
+            // Posisi nyata hasil tata letak: bawah kontrol terakhir (selain daftar pintas) + tinggi daftar pintas.
+            int bottom = 0;
+            foreach (Control c in flow.Controls)
+                if (c.Visible && c != _lblKeys) bottom = Math.Max(bottom, c.Bottom + c.Margin.Bottom);
+            bool show = bottom + _lblKeys.Margin.Vertical + _lblKeys.Height <= flow.ClientSize.Height;
+            if (_lblKeys.Visible != show) _lblKeys.Visible = show;
+        }
+        finally { _fitting = false; }
     }
 
     private static Control Row(string label, Label value)
@@ -591,12 +614,29 @@ public class FrmKasir : ThemedForm
         UpdateCartCount();
         var total = subtotal - _discount;
         _lblTotal.Text = CurrencyHelper.Format(total);
+        FitTotalFont();
         if (_order != null)
         {
             _lblDp.Text = CurrencyHelper.Format(_dp);
             _lblDue.Text = CurrencyHelper.Format(Math.Max(total - _dp, 0));
         }
         else { _lblDp.Text = ""; _lblDue.Text = ""; }
+    }
+
+    private static readonly Dictionary<float, Font> TotalFonts = new();
+
+    /// <summary>Angka TOTAL dikecilkan bertahap bila tidak muat (nominal jutaan / layar kecil), agar tidak terpotong.</summary>
+    private void FitTotalFont()
+    {
+        float size = Theme.Total.Size;
+        Font f = Theme.Total;
+        while (size > 16f && TextRenderer.MeasureText(_lblTotal.Text, f).Width > _lblTotal.Width - 6)
+        {
+            size -= 2f;
+            if (!TotalFonts.TryGetValue(size, out f!))
+                TotalFonts[size] = f = new Font(Theme.FontName, size, FontStyle.Bold);
+        }
+        if (!ReferenceEquals(_lblTotal.Font, f)) _lblTotal.Font = f;
     }
 
     private void Pay()

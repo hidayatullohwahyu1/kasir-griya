@@ -88,4 +88,5 @@ Di `publish.ps1`: `dotnet publish -c Release -r win-x64 --self-contained false -
 | Alur kasir: scan gagal mudah terlewat | **Diterapkan**: bunyi + kotak cari merah sesaat. |
 | P6 sudut membulat: tidak terlihat (form dimaksimalkan) dan guard di `OnHandleCreated` | **Dibatalkan**. |
 | T8 cache font: hanya churn GC kecil | **Dibatalkan**. |
-| Belum ada pengukuran; cek layar 1366x768 @125%; dialog bertema keyboard-first | **Ditunda**: perlu diuji di PC toko asli. |
+| Cek layar 1366x768 | **Diterapkan** dan diuji dengan screenshot di layar 1366x768 @100%: dashboard otomatis penuh layar, baris kartu bayar tidak terpotong, TOTAL kasir mengecil otomatis, daftar tombol pintas disembunyikan bila tidak muat, jendela lebih besar dari layar dikecilkan. |
+| Skala 125%, pengukuran kecepatan, dialog bertema keyboard-first | **Ditunda**: perlu PC toko asli. |

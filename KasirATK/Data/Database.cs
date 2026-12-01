@@ -5,8 +5,14 @@ namespace KasirATK.Data;
 /// <summary>Koneksi SQLite, lokasi file, dan backup.</summary>
 public static class Database
 {
-    public static string DataDir { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KasirATK");
+    /// <summary>
+    /// Folder data. Bawaan: %LOCALAPPDATA%\KasirATK. Variabel lingkungan KASIR_DATA_DIR bisa menunjuk folder lain
+    /// (mis. untuk uji coba tanpa menyentuh data toko yang asli).
+    /// </summary>
+    public static string DataDir { get; } =
+        Environment.GetEnvironmentVariable("KASIR_DATA_DIR") is { Length: > 0 } dir
+            ? Path.GetFullPath(dir)
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KasirATK");
 
     public static string DbPath => Path.Combine(DataDir, "kasir_atk.db");
     public static string BackupDir => Path.Combine(DataDir, "Backup");

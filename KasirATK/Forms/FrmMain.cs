@@ -50,7 +50,10 @@ public class FrmMain : ThemedForm
         Text = "Kasir ATK & Fotokopi";
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(1240, 720);
-        MinimumSize = new Size(1040, 620);
+        MinimumSize = new Size(1000, 600);
+        // Layar kecil (mis. 1366x768): langsung penuhi layar agar kartu & tabel tidak sesak.
+        var wa = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1920, 1080);
+        if (wa.Width < 1500 || wa.Height < 820) WindowState = FormWindowState.Maximized;
         KeyPreview = true;
 
         var sidebar = BuildSidebar();
@@ -159,7 +162,7 @@ public class FrmMain : ThemedForm
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, BackColor = Theme.Bg, Tag = "ui" };
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 112));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 92));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 108));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
