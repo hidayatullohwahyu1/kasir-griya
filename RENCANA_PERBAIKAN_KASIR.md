@@ -89,4 +89,5 @@ Di `publish.ps1`: `dotnet publish -c Release -r win-x64 --self-contained false -
 | P6 sudut membulat: tidak terlihat (form dimaksimalkan) dan guard di `OnHandleCreated` | **Dibatalkan**. |
 | T8 cache font: hanya churn GC kecil | **Dibatalkan**. |
 | Cek layar 1366x768 | **Diterapkan** dan diuji dengan screenshot di layar 1366x768 @100%: dashboard otomatis penuh layar, baris kartu bayar tidak terpotong, TOTAL kasir mengecil otomatis, daftar tombol pintas disembunyikan bila tidak muat, jendela lebih besar dari layar dikecilkan. |
-| Skala 125%, pengukuran kecepatan, dialog bertema keyboard-first | **Ditunda**: perlu PC toko asli. |
+| Dialog kasir keyboard-first | **Diterapkan** dan diuji: `UI/Dialog.cs` menggantikan semua MessageBox di layar Kasir (Y = ya, Esc/T = tidak, panah kiri/kanan); konfirmasi yang membuang data menyorot "Kembali" sehingga Enter pemindai tidak menghapus keranjang. Dialog Bayar: F1 Tunai, F2 Transfer, F3 QRIS, F4 bayar sebagian, F5 uang pas, Esc batal. |
+| Skala 125%, pengukuran kecepatan | **Ditunda**: perlu PC toko asli. |

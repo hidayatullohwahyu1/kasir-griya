@@ -217,8 +217,7 @@ public class FrmKasir : ThemedForm
         FormClosing += (_, e) =>
         {
             if (_lines.Count > 0 && DialogResult != DialogResult.OK &&
-                MessageBox.Show("Keranjang belum dibayar. Tutup dan buang isinya?", "Kasir",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                !Dialog.Confirm(this, "Kasir", "Keranjang belum dibayar. Tutup dan buang isinya?", "Buang & tutup", "Kembali", DialogKind.Danger))
                 e.Cancel = true;
         };
         Shown += (_, _) =>
@@ -263,10 +262,14 @@ public class FrmKasir : ThemedForm
     private void ClearCart()
     {
         if (_lines.Count == 0) { SetHint("Keranjang sudah kosong."); return; }
-        if (MessageBox.Show("Kosongkan keranjang?", "Kasir", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (!ConfirmClear()) return;
         _lines.Clear(); _discount = 0; UpdateTotals();
         _txtSearch.Focus();
     }
+
+    /// <summary>Kosongkan keranjang: Enter TIDAK menghapus (aman dari Enter pemindai); tekan Y untuk ya.</summary>
+    private bool ConfirmClear() =>
+        Dialog.Confirm(this, "Kasir", $"Kosongkan keranjang ({_lines.Count} baris)?", "Kosongkan", "Kembali", DialogKind.Danger);
 
     private void AddCol(string header, string prop, int width, bool editable, bool fill = false, string? format = null, bool right = false)
     {
@@ -336,7 +339,7 @@ public class FrmKasir : ThemedForm
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(ex.Message, "Pelanggan", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    Dialog.Info(this, "Pelanggan", ex.Message, DialogKind.Warning);
                     return;
                 }
                 break;
@@ -649,17 +652,17 @@ public class FrmKasir : ThemedForm
 
         if (_order != null && due < 0)
         {
-            MessageBox.Show($"DP (Rp {_dp:N0}) lebih besar dari total nota (Rp {total:N0}).\n\n" +
+            Dialog.Info(this, "DP melebihi total", $"DP (Rp {_dp:N0}) lebih besar dari total nota (Rp {total:N0}).\n\n" +
                             "Tambah item/ubah harga sampai total minimal sama dengan DP, atau tutup layar ini lalu batalkan pesanan " +
-                            "(DP akan dicatat sebagai dikembalikan).", "DP melebihi total", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                            "(DP akan dicatat sebagai dikembalikan).", DialogKind.Warning);
             return;
         }
 
         if (due == 0)
         {
             // Sudah lunas oleh DP: tidak ada uang yang diterima lagi.
-            if (MessageBox.Show($"Total {CurrencyHelper.Format(total)} sudah lunas oleh DP. Simpan nota?", "Lunas oleh DP",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (!Dialog.Confirm(this, "Lunas oleh DP", $"Total {CurrencyHelper.Format(total)} sudah lunas oleh DP. Simpan nota?", "Simpan nota", "Batal"))
+            { _txtSearch.Focus(); return; }
             SaveSale("TUNAI", 0, 0, false);
             return;
         }
@@ -699,8 +702,8 @@ public class FrmKasir : ThemedForm
 
             if (_order != null)
             {
-                MessageBox.Show(_lblChange.Text.Replace("\n", ": ") + $"\n\nNota {r.InvoiceNo} tersimpan. Pesanan {_order.OrderNo} selesai diambil.",
-                    "Pesanan diambil", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                Dialog.Info(this, "Pesanan diambil",
+                    _lblChange.Text.Replace("\n", ": ") + $"\n\nNota {r.InvoiceNo} tersimpan. Pesanan {_order.OrderNo} selesai diambil.");
                 DialogResult = DialogResult.OK;
                 Close();
                 return;
@@ -712,19 +715,17 @@ public class FrmKasir : ThemedForm
             var msg = "Stok tidak cukup:\n\n" + string.Join("\n", ex.Problems);
             if (_isOwner)
             {
-                if (MessageBox.Show(msg + "\n\nTetap simpan (stok akan menjadi minus)?", "Stok kurang",
-                        MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
+                if (Dialog.Confirm(this, "Stok kurang", msg + "\n\nTetap simpan (stok akan menjadi minus)?", "Tetap simpan", "Batal", DialogKind.Danger))
                     SaveSale(method, received, paidNow, true);
             }
             else
             {
-                MessageBox.Show(msg + "\n\nHubungi Pemilik.", "Stok kurang", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                Dialog.Info(this, "Stok kurang", msg + "\n\nHubungi Pemilik.", DialogKind.Warning);
             }
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Transaksi GAGAL disimpan. Tidak ada data yang berubah.\n\n" + ex.Message,
-                "Kasir", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Dialog.Info(this, "Kasir", "Transaksi GAGAL disimpan. Tidak ada data yang berubah.\n\n" + ex.Message, DialogKind.Error);
         }
         _txtSearch.Focus();
     }
@@ -755,8 +756,8 @@ public class FrmKasir : ThemedForm
                 if (_grid.IsCurrentCellInEditMode) { _grid.CancelEdit(); }
                 else if (_lines.Count > 0)
                 {
-                    if (MessageBox.Show("Kosongkan keranjang?", "Kasir", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-                    { _lines.Clear(); _discount = 0; UpdateTotals(); }
+                    if (ConfirmClear()) { _lines.Clear(); _discount = 0; UpdateTotals(); }
+                    _txtSearch.Focus();
                 }
                 else Close();
                 break;

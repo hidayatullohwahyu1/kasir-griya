@@ -38,6 +38,7 @@ public class FrmBayar : ThemedForm
         ShowInTaskbar = false;
         ClientSize = new Size(440, 470);
         AcceptButton = _btnOk;
+        KeyPreview = true;
 
         var lblTotal = new Label
         {
@@ -50,7 +51,7 @@ public class FrmBayar : ThemedForm
         _chkPartial.Visible = allowPartial && dueNow > 0;
 
         var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(16), FlowDirection = FlowDirection.TopDown, WrapContents = false };
-        panel.Controls.Add(new Label { Text = "Metode bayar", AutoSize = true });
+        panel.Controls.Add(new Label { Text = "Metode bayar   (F1 Tunai  •  F2 Transfer  •  F3 QRIS)", AutoSize = true });
         _cmbMethod.Width = 400;
         panel.Controls.Add(_cmbMethod);
         panel.Controls.Add(_chkPartial);
@@ -59,7 +60,7 @@ public class FrmBayar : ThemedForm
         panel.Controls.Add(_txtReceived);
 
         var quick = new FlowLayoutPanel { Width = 400, AutoSize = true };
-        AddQuick(quick, "Uang pas", () => _due);
+        AddQuick(quick, "Uang pas  F5", () => _due);
         foreach (var v in new long[] { 5000, 10000, 20000, 50000, 100000 }) AddQuick(quick, CurrencyHelper.Number(v), () => v);
         panel.Controls.Add(quick);
 
@@ -77,6 +78,27 @@ public class FrmBayar : ThemedForm
         _btnOk.Click += (_, _) => Confirm();
         Refresh_();
         Shown += (_, _) => _txtReceived.Focus();
+
+        // Keyboard-first: semua bisa tanpa mouse. Esc = batal, Enter = simpan.
+        if (_chkPartial.Visible) _chkPartial.Text += "   (F4)";
+        KeyDown += (_, e) =>
+        {
+            switch (e.KeyCode)
+            {
+                case Keys.F1: _cmbMethod.SelectedIndex = 0; break;
+                case Keys.F2: _cmbMethod.SelectedIndex = 1; break;
+                case Keys.F3: _cmbMethod.SelectedIndex = 2; break;
+                case Keys.F4: if (_chkPartial.Visible) _chkPartial.Checked = !_chkPartial.Checked; break;
+                case Keys.F5:
+                    if (Method == "TUNAI" || Partial) _txtReceived.Text = _due.ToString();
+                    break;
+                case Keys.Escape: DialogResult = DialogResult.Cancel; Close(); break;
+                default: return;
+            }
+            if (_txtReceived.Enabled) { _txtReceived.Focus(); _txtReceived.SelectionStart = _txtReceived.Text.Length; }
+            else _btnOk.Focus();
+            e.Handled = e.SuppressKeyPress = true;
+        };
     }
 
     private void AddQuick(FlowLayoutPanel host, string text, Func<long> amount)
