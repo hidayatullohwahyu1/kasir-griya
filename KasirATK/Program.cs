@@ -37,6 +37,11 @@ static class Program
             return;
         }
 
+        // Setelah mati lampu tidak ada backup penutupan: periksa database dan backup bila backup terakhir sudah lama.
+        var startWarning = BackupService.BackupOnStartIfStale();
+        if (startWarning != null)
+            MessageBox.Show(startWarning, "Kasir ATK", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+
         do
         {
             RelogRequested = false;

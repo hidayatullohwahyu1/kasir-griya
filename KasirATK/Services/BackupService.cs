@@ -24,8 +24,12 @@ public static class BackupService
         string? local = null;
         try
         {
-            local = Database.BackupNow(label);
-            Database.PruneBackups();
+            // Database rusak (mis. karena mati lampu) tetap dibackup, tapi backup lama yang sehat TIDAK dihapus.
+            var check = QuickCheck();
+            local = Database.BackupNow(check == "ok" ? label : label + "-RUSAK");
+            if (check == "ok") Database.PruneBackups();
+            else LastWarning = "PERIKSA DATABASE: hasil pemeriksaan \"" + check + "\". Backup lama tidak dihapus. " +
+                               "Hubungi pengembang atau pulihkan dari backup (Pengaturan > Backup).";
         }
         catch (Exception ex)
         {
@@ -49,6 +53,34 @@ public static class BackupService
             LastWarning = "Backup ke media kedua GAGAL: " + ex.Message;
         }
         return local;
+    }
+
+    /// <summary>Pemeriksaan cepat keutuhan database. "ok" bila sehat.</summary>
+    public static string QuickCheck()
+    {
+        using var conn = Database.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "PRAGMA quick_check;";
+        return Convert.ToString(cmd.ExecuteScalar()) ?? "";
+    }
+
+    /// <summary>
+    /// Dipanggil saat program mulai. Backup otomatis hanya jalan saat aplikasi ditutup normal / tutup kas,
+    /// jadi setelah mati lampu tidak ada backup hari itu. Bila backup lokal terakhir lebih tua dari
+    /// <paramref name="maxAgeHours"/> jam, backup sekarang. Tidak pernah melempar error.
+    /// </summary>
+    public static string? BackupOnStartIfStale(int maxAgeHours = 12)
+    {
+        try
+        {
+            var newest = Directory.Exists(Database.BackupDir)
+                ? Directory.GetFiles(Database.BackupDir, "kasir_atk_*.db").Select(File.GetLastWriteTime).DefaultIfEmpty(DateTime.MinValue).Max()
+                : DateTime.MinValue;
+            if ((DateTime.Now - newest).TotalHours < maxAgeHours) return null;
+            RunAll("buka");
+            return LastWarning;
+        }
+        catch (Exception ex) { return "Backup saat buka aplikasi GAGAL: " + ex.Message; }
     }
 
     private static void PruneDir(string dir, int keep)

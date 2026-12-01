@@ -209,6 +209,7 @@ public class FrmKasir : ThemedForm
         _grid.CellEndEdit += (_, e) => OnQtyEdited(e.RowIndex);
         _grid.DataError += (_, e) => { e.ThrowException = false; _grid.CancelEdit(); SetHint("Jumlah harus berupa angka."); };
         KeyDown += OnFormKeyDown;
+        FormClosed += (_, _) => _flash.Dispose();
         FormClosing += (_, e) =>
         {
             if (_lines.Count > 0 && DialogResult != DialogResult.OK &&
@@ -379,13 +380,18 @@ public class FrmKasir : ThemedForm
         var q = _txtSearch.Text.Trim();
         if (q.Length == 0) return;
 
-        var results = ProductService.Search(q, false);
-        var exact = results.Where(p => string.Equals(p.Sku, q, StringComparison.OrdinalIgnoreCase)
-                                    || string.Equals(p.Barcode, q, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (exact.Count == 1) results = exact;
+        // Jalur cepat: hasil scan barcode / SKU persis langsung masuk keranjang (pakai indeks).
+        var results = ProductService.FindExact(q);
+        if (results.Count != 1)
+        {
+            results = ProductService.Search(q, false);
+            var exact = results.Where(p => string.Equals(p.Sku, q, StringComparison.OrdinalIgnoreCase)
+                                        || string.Equals(p.Barcode, q, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (exact.Count == 1) results = exact;
+        }
 
         Product? chosen = null;
-        if (results.Count == 0) { SetHint($"\"{q}\" tidak ditemukan."); return; }
+        if (results.Count == 0) { NotFound(q); return; }
         if (results.Count == 1) chosen = results[0];
         else
         {
@@ -729,4 +735,25 @@ public class FrmKasir : ThemedForm
     }
 
     private void SetHint(string text) => _lblHint.Text = text;
+
+    private readonly System.Windows.Forms.Timer _flash = new() { Interval = 900 };
+
+    /// <summary>Barang tidak ditemukan: bunyi + kotak cari berkedip merah agar kasir langsung sadar.</summary>
+    private void NotFound(string q)
+    {
+        System.Media.SystemSounds.Exclamation.Play();
+        SetHint($"\"{q}\" tidak ditemukan.");
+        _txtSearch.BackColor = Theme.DangerSoft;
+        _txtSearch.SelectAll();
+        _flash.Stop();
+        _flash.Tick -= ResetSearchColor;
+        _flash.Tick += ResetSearchColor;
+        _flash.Start();
+    }
+
+    private void ResetSearchColor(object? sender, EventArgs e)
+    {
+        _flash.Stop();
+        _txtSearch.BackColor = Theme.Card;
+    }
 }

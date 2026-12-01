@@ -72,3 +72,20 @@ Di `publish.ps1`: `dotnet publish -c Release -r win-x64 --self-contained false -
 7. `UI/UiKit.cs`: cache font di `StyleGrid`.
 8. Tambah `KasirATK/publish.ps1`.
 9. Build, jalankan, verifikasi sesuai Bagian 4.
+
+---
+
+## 6. Hasil review Goldfish (3 reviewer: Zoom-Out, Design Critic, Codebase Details) dan keputusan
+
+| Temuan reviewer | Keputusan |
+|---|---|
+| P4: `sku = @q COLLATE NOCASE` tidak memakai indeks UNIQUE (BINARY); `barcode = @q` mengubah perilaku jadi peka huruf | **Diterapkan**: indeks `ix_products_barcode`, `ix_products_sku_nc` ber-`COLLATE NOCASE`; query keduanya NOCASE. Terbukti lewat `EXPLAIN QUERY PLAN` (MULTI-INDEX OR). `FindExact` memakai SELECT yang sama dengan `Search`. |
+| P2: klaim "mustahil DB belum WAL" salah (Restore menyalin berkas luar); PRAGMA di `Open()` nyaris gratis karena pooling | **Diterapkan sebagian**: WAL dipastikan di `Migrator.Run()` sebelum cek versi, di luar transaksi, dan hasilnya diverifikasi. PRAGMA di `Open()` dibiarkan (tidak ada untung nyata). |
+| P1: cukup naikkan `Microsoft.Data.Sqlite` ke 10.x | **Diterapkan**: 10.0.15 → SQLitePCLRaw 2.1.13; `dotnet list package --vulnerable` bersih, cek ini masuk `publish.ps1`. |
+| Tidak ada backup setelah mati lampu; backup rusak bisa menggeser backup sehat | **Diterapkan**: `BackupService.BackupOnStartIfStale()` (backup saat buka bila >12 jam) + `PRAGMA quick_check` sebelum setiap backup; bila rusak, backup diberi label `-RUSAK` dan pemangkasan backup lama dilewati. |
+| P5: non-self-contained berisiko di PC toko offline; cek 32-bit | **Diterapkan**: publish self-contained + single-file + ReadyToRun; `publish.ps1 -Arch x86` untuk Windows 32-bit. |
+| Kode tanpa version control (penyebab csproj hilang) | **Diterapkan**: repo git + GitHub `kasir-griya`. |
+| Alur kasir: scan gagal mudah terlewat | **Diterapkan**: bunyi + kotak cari merah sesaat. |
+| P6 sudut membulat: tidak terlihat (form dimaksimalkan) dan guard di `OnHandleCreated` | **Dibatalkan**. |
+| T8 cache font: hanya churn GC kecil | **Dibatalkan**. |
+| Belum ada pengukuran; cek layar 1366x768 @125%; dialog bertema keyboard-first | **Ditunda**: perlu diuji di PC toko asli. |

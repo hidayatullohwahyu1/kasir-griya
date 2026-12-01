@@ -22,6 +22,26 @@ public static class ProductService
         return conn.Query<Product>(sql, new { all = includeInactive ? 1 : 0, q, like = "%" + q + "%" }).ToList();
     }
 
+    /// <summary>
+    /// Jalur cepat pemindai barcode: cocok PERSIS dengan barcode atau SKU (huruf besar/kecil diabaikan, sama seperti
+    /// sebelumnya), memakai indeks NOCASE. Mengembalikan maksimal 2 baris; lebih dari 1 berarti kode ganda.
+    /// </summary>
+    public static List<Product> FindExact(string code)
+    {
+        var q = (code ?? "").Trim();
+        if (q.Length == 0) return new();
+        using var conn = Database.Open();
+        const string sql = @"
+            SELECT p.id, p.sku, p.barcode, p.name, p.category_id, c.name AS category_name,
+                   p.base_unit, p.sell_price, p.avg_cost, p.stock, p.min_stock, p.is_active
+            FROM products p
+            LEFT JOIN categories c ON c.id = p.category_id
+            WHERE p.is_active = 1
+              AND (p.barcode = @q COLLATE NOCASE OR p.sku = @q COLLATE NOCASE)
+            LIMIT 2";
+        return conn.Query<Product>(sql, new { q }).ToList();
+    }
+
     public static List<Category> GetCategories()
     {
         using var conn = Database.Open();

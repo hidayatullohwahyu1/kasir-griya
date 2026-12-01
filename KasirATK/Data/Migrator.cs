@@ -20,11 +20,25 @@ INSERT OR IGNORE INTO settings (key, value) VALUES
   ('last_backup2',   '');
 ";
 
+    /// <summary>
+    /// Versi 3: indeks untuk filter yang sering dipakai (dashboard, kas, laporan, pesanan, pelanggan)
+    /// dan pencarian barcode/SKU persis tanpa membedakan huruf besar-kecil. Hanya menambah indeks, data tidak berubah.
+    /// </summary>
+    public const string Migration3 = @"
+CREATE INDEX IF NOT EXISTS ix_payments_paid_at  ON payments(paid_at);
+CREATE INDEX IF NOT EXISTS ix_payments_order    ON payments(order_id);
+CREATE INDEX IF NOT EXISTS ix_expenses_date     ON expenses(expense_date);
+CREATE INDEX IF NOT EXISTS ix_sales_customer    ON sales(customer_id);
+CREATE INDEX IF NOT EXISTS ix_products_barcode  ON products(barcode COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS ix_products_sku_nc   ON products(sku COLLATE NOCASE);
+";
+
     // Resource = nama berkas Embedded Resource, atau null bila SQL ada di kolom Sql.
     private static readonly (int Version, string? Resource, string? Sql)[] Migrations =
     {
         (1, "Schema.sql", null),
         (2, null, Migration2),
+        (3, null, Migration3),
     };
 
     public static int LatestVersion => Migrations.Max(m => m.Version);
@@ -33,6 +47,16 @@ INSERT OR IGNORE INTO settings (key, value) VALUES
     public static int Run()
     {
         using var conn = Database.Open();
+
+        // WAL (tahan mati lampu) dipastikan aktif SEBELUM cek versi: database hasil restore bisa saja belum WAL.
+        // Tidak boleh di dalam transaksi.
+        using (var wal = conn.CreateCommand())
+        {
+            wal.CommandText = "PRAGMA journal_mode = WAL;";
+            var mode = Convert.ToString(wal.ExecuteScalar());
+            if (!string.Equals(mode, "wal", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Mode WAL database tidak bisa diaktifkan (mode: " + mode + ").");
+        }
 
         int current = GetVersion(conn);
         int target = LatestVersion;
