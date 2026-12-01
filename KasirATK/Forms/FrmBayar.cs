@@ -1,0 +1,157 @@
+using KasirATK.UI;
+using KasirATK.Helpers;
+
+namespace KasirATK.Forms;
+
+/// <summary>
+/// Dialog pembayaran: tunai / transfer / QRIS, uang diterima, kembalian.
+/// Jika allowPartial = true (pelanggan sudah dipilih), kasir boleh membayar sebagian; sisanya jadi piutang.
+/// </summary>
+public class FrmBayar : ThemedForm
+{
+    private readonly long _due;
+    private readonly ComboBox _cmbMethod = new() { DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 12) };
+    private readonly CheckBox _chkPartial = new() { Text = "Bayar sebagian (sisa jadi piutang)", AutoSize = true, Margin = new Padding(3, 10, 3, 3) };
+    private readonly Label _lblReceived = new() { Text = "Uang diterima", AutoSize = true, Margin = new Padding(3, 12, 3, 3) };
+    private readonly TextBox _txtReceived = new() { Font = new Font("Segoe UI", 16), TextAlign = HorizontalAlignment.Right };
+    private readonly Label _lblChange = new() { Font = new Font("Segoe UI", 14, FontStyle.Bold), AutoSize = true };
+    private readonly Label _lblError = new() { ForeColor = Theme.Error, AutoSize = true };
+    private readonly Button _btnOk = new() { Text = "SIMPAN (Enter)", Height = 44, Dock = DockStyle.Bottom };
+
+    public string Method => _cmbMethod.SelectedIndex switch { 1 => "TRANSFER", 2 => "QRIS", _ => "TUNAI" };
+
+    /// <summary>Uang yang diserahkan pelanggan (untuk kembalian tunai).</summary>
+    public long Received { get; private set; }
+
+    /// <summary>Jumlah yang diakui sebagai pembayaran sekarang (0 .. dueNow).</summary>
+    public long PaidNow { get; private set; }
+
+    private bool Partial => _chkPartial.Visible && _chkPartial.Checked;
+
+    public FrmBayar(long dueNow, bool allowPartial)
+    {
+        _due = dueNow;
+        Text = "Pembayaran";
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        StartPosition = FormStartPosition.CenterParent;
+        MaximizeBox = MinimizeBox = false;
+        ShowInTaskbar = false;
+        ClientSize = new Size(440, 470);
+        AcceptButton = _btnOk;
+
+        var lblTotal = new Label
+        {
+            Text = "BAYAR  " + CurrencyHelper.Format(dueNow), Font = new Font("Segoe UI", 20, FontStyle.Bold),
+            AutoSize = false, Height = 56, Dock = DockStyle.Top, TextAlign = ContentAlignment.MiddleCenter
+        };
+
+        _cmbMethod.Items.AddRange(new object[] { "Tunai", "Transfer", "QRIS" });
+        _cmbMethod.SelectedIndex = 0;
+        _chkPartial.Visible = allowPartial && dueNow > 0;
+
+        var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(16), FlowDirection = FlowDirection.TopDown, WrapContents = false };
+        panel.Controls.Add(new Label { Text = "Metode bayar", AutoSize = true });
+        _cmbMethod.Width = 400;
+        panel.Controls.Add(_cmbMethod);
+        panel.Controls.Add(_chkPartial);
+        panel.Controls.Add(_lblReceived);
+        _txtReceived.Width = 400;
+        panel.Controls.Add(_txtReceived);
+
+        var quick = new FlowLayoutPanel { Width = 400, AutoSize = true };
+        AddQuick(quick, "Uang pas", () => _due);
+        foreach (var v in new long[] { 5000, 10000, 20000, 50000, 100000 }) AddQuick(quick, CurrencyHelper.Number(v), () => v);
+        panel.Controls.Add(quick);
+
+        panel.Controls.Add(_lblChange);
+        panel.Controls.Add(_lblError);
+
+        Controls.Add(panel);
+        Controls.Add(lblTotal);
+        Controls.Add(_btnOk);
+        panel.BringToFront();
+
+        _cmbMethod.SelectedIndexChanged += (_, _) => Refresh_();
+        _chkPartial.CheckedChanged += (_, _) => Refresh_();
+        _txtReceived.TextChanged += (_, _) => UpdateInfo();
+        _btnOk.Click += (_, _) => Confirm();
+        Refresh_();
+        Shown += (_, _) => _txtReceived.Focus();
+    }
+
+    private void AddQuick(FlowLayoutPanel host, string text, Func<long> amount)
+    {
+        var b = new Button { Text = text, AutoSize = true, MinimumSize = new Size(60, 34), TabStop = false };
+        b.Click += (_, _) =>
+        {
+            if (Method != "TUNAI" && !Partial) return;
+            _txtReceived.Text = amount().ToString();
+            _txtReceived.Focus();
+            _txtReceived.SelectionStart = _txtReceived.Text.Length;
+        };
+        host.Controls.Add(b);
+    }
+
+    private void Refresh_()
+    {
+        bool cash = Method == "TUNAI";
+        _lblReceived.Text = Partial ? (cash ? "Uang diterima (boleh kurang dari tagihan)" : "Jumlah dibayar sekarang") : "Uang diterima";
+        // Tunai: selalu bisa diketik. Non-tunai: hanya bisa diketik bila bayar sebagian.
+        _txtReceived.Enabled = cash || Partial;
+        if (!cash && !Partial) _txtReceived.Text = _due.ToString();
+        else _txtReceived.Clear();
+        UpdateInfo();
+    }
+
+    private void UpdateInfo()
+    {
+        _lblError.Text = "";
+        bool cash = Method == "TUNAI";
+        CurrencyHelper.TryParse(_txtReceived.Text, out var entered);
+
+        if (Partial)
+        {
+            var rest = _due - Math.Min(Math.Max(entered, 0), _due);
+            _lblChange.Text = _txtReceived.Text.Length == 0 ? "" : "Sisa piutang: " + CurrencyHelper.Format(rest);
+            _lblChange.ForeColor = Theme.WarnText;
+            return;
+        }
+        if (!cash) { _lblChange.Text = "Pastikan uang sudah masuk."; _lblChange.ForeColor = Theme.TextMuted; return; }
+
+        var diff = entered - _due;
+        _lblChange.Text = entered == 0 ? "" : diff >= 0 ? "Kembalian: " + CurrencyHelper.Format(diff) : "Kurang: " + CurrencyHelper.Format(-diff);
+        _lblChange.ForeColor = diff >= 0 ? Theme.Ok : Theme.Error;
+    }
+
+    private void Confirm()
+    {
+        if (Partial)
+        {
+            if (!CurrencyHelper.TryParse(_txtReceived.Text, out var paid)) paid = 0;   // kosong = 0 (belum bayar sama sekali)
+            if (paid < 0 || paid >= _due)
+            {
+                _lblError.Text = "Untuk bayar sebagian, isi jumlah kurang dari tagihan (boleh 0). Jika lunas, hilangkan centang.";
+                return;
+            }
+            PaidNow = paid;
+            Received = paid;
+        }
+        else if (Method == "TUNAI")
+        {
+            if (!CurrencyHelper.TryParse(_txtReceived.Text, out var recv) || recv < _due)
+            {
+                _lblError.Text = "Uang diterima kurang dari total.";
+                return;
+            }
+            Received = recv;
+            PaidNow = _due;
+        }
+        else
+        {
+            Received = _due;
+            PaidNow = _due;
+        }
+        DialogResult = DialogResult.OK;
+        Close();
+    }
+}

@@ -1,0 +1,67 @@
+using KasirATK.Services;
+
+namespace KasirATK.Forms;
+
+/// <summary>Pratinjau nota + tombol cetak. Dipakai untuk cetak ulang (F11 di Kasir, tombol di Riwayat).</summary>
+public class FrmStruk : ThemedForm
+{
+    private readonly List<string> _lines;
+    private readonly TextBox _txt = new()
+    {
+        Multiline = true, ReadOnly = true, Dock = DockStyle.Fill, Font = new Font("Consolas", 10),
+        ScrollBars = ScrollBars.Vertical, BackColor = Color.White, ForeColor = Color.Black, WordWrap = false
+    };
+    private readonly Button _btnPrint = new() { Text = "Cetak (Enter)", AutoSize = true, Height = 36 };
+    private readonly Button _btnSave = new() { Text = "Simpan teks", AutoSize = true, Height = 36 };
+    private readonly Button _btnClose = new() { Text = "Tutup (Esc)", AutoSize = true, Height = 36 };
+
+    public FrmStruk(long saleId)
+    {
+        Text = "Nota";
+        StartPosition = FormStartPosition.CenterParent;
+        ClientSize = new Size(420, 560);
+        KeyPreview = true;
+
+        try { _lines = ReceiptService.Build(saleId); }
+        catch (Exception ex) { _lines = new List<string> { "Gagal menyusun nota:", ex.Message }; _btnPrint.Enabled = false; }
+        _txt.Text = string.Join(Environment.NewLine, _lines);
+
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 50, Padding = new Padding(8, 6, 8, 0) };
+        bar.Controls.AddRange(new Control[] { _btnPrint, _btnSave, _btnClose });
+        Controls.Add(_txt);
+        Controls.Add(bar);
+        _txt.BringToFront();
+        AcceptButton = _btnPrint;
+        CancelButton = _btnClose;
+
+        _btnPrint.Click += (_, _) => PrintNow();
+        _btnClose.Click += (_, _) => Close();
+        _btnSave.Click += (_, _) =>
+        {
+            using var dlg = new SaveFileDialog { Filter = "Teks (*.txt)|*.txt", FileName = "nota.txt" };
+            if (dlg.ShowDialog(this) == DialogResult.OK) File.WriteAllLines(dlg.FileName, _lines);
+        };
+        Shown += (_, _) => { _btnPrint.Focus(); _txt.Select(0, 0); };
+    }
+
+    private void PrintNow()
+    {
+        try { ReceiptService.Print(_lines); }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Gagal mencetak. Transaksi tetap tersimpan.\n\n" + ex.Message, "Cetak nota",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    /// <summary>Cetak langsung tanpa pratinjau (untuk cetak otomatis). Kegagalan hanya dilaporkan, tidak membatalkan apa pun.</summary>
+    public static void TryPrint(IWin32Window? owner, long saleId)
+    {
+        try { ReceiptService.PrintSale(saleId); }
+        catch (Exception ex)
+        {
+            MessageBox.Show(owner, "Nota tersimpan, tetapi gagal dicetak:\n" + ex.Message + "\n\nCetak ulang dengan F11 (Kasir) atau dari menu Riwayat.",
+                "Cetak nota", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+}

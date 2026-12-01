@@ -1,0 +1,13 @@
+# hasil build
+bin/
+obj/
+publish/
+*.user
+.vs/
+
+# data bisnis / pribadi toko: jangan diunggah ke GitHub
+*.xlsx
+*.db
+*.db-wal
+*.db-shm
+error.log
