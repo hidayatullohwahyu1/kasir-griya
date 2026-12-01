@@ -70,8 +70,7 @@ public class FrmOpname : ThemedForm
         FormClosing += (_, e) =>
         {
             if (_all.Any(r => r.Counted.HasValue) &&
-                MessageBox.Show("Ada hasil hitung yang belum disimpan. Tutup dan buang?", "Opname",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) e.Cancel = true;
+                !Dialog.Confirm(this, "Opname", "Ada hasil hitung yang belum disimpan. Tutup dan buang?", "Ya", "Tidak", DialogKind.Danger)) e.Cancel = true;
         };
 
         ApplyFilter();
@@ -107,7 +106,7 @@ public class FrmOpname : ThemedForm
     {
         if (_grid.IsCurrentCellInEditMode) _grid.EndEdit();
         var counted = _all.Where(r => r.Counted.HasValue).ToList();
-        if (counted.Count == 0) { MessageBox.Show("Belum ada hasil hitung yang diisi.", "Opname"); return; }
+        if (counted.Count == 0) { Dialog.Info(this, "Opname", "Belum ada hasil hitung yang diisi.", DialogKind.Info); return; }
 
         var diffs = counted.Where(r => r.Difference != 0).ToList();
         var preview = string.Join("\n", diffs.Take(10).Select(r => $"- {r.Name}: {r.SystemStock:N0} menjadi {r.Counted:N0} ({r.Difference:+#,##0;-#,##0})"));
@@ -116,7 +115,7 @@ public class FrmOpname : ThemedForm
         var msg = diffs.Count == 0
             ? $"{counted.Count} barang dihitung dan semuanya sama dengan sistem. Simpan sebagai bukti opname?"
             : $"{diffs.Count} dari {counted.Count} barang berbeda dan stoknya akan disesuaikan:\n\n{preview}\n\nLanjutkan?";
-        if (MessageBox.Show(msg, "Konfirmasi opname", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (!Dialog.Confirm(this, "Konfirmasi opname", msg, "Simpan opname", "Batal", DialogKind.Question)) return;
 
         var note = InputBox.Show(this, "Catatan opname", "Catatan (mis. alasan selisih):", "Stok opname " + DateTime.Today.ToString("dd/MM/yyyy"));
         if (note == null) return;
@@ -124,7 +123,7 @@ public class FrmOpname : ThemedForm
         try
         {
             var n = StockService.SaveOpname(counted, note.Trim(), AuthService.CurrentUser!.Id);
-            MessageBox.Show($"Opname tersimpan. {n} barang disesuaikan.", "Opname", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Dialog.Info(this, "Opname", $"Opname tersimpan. {n} barang disesuaikan.", DialogKind.Info);
             foreach (var r in _all) r.Counted = null;
             var fresh = StockService.LoadOpnameRows().ToDictionary(r => r.ProductId);
             foreach (var r in _all) if (fresh.TryGetValue(r.ProductId, out var f)) r.SystemStock = f.SystemStock;
@@ -132,7 +131,7 @@ public class FrmOpname : ThemedForm
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Opname GAGAL disimpan. Tidak ada data yang berubah.\n\n" + ex.Message, "Opname", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Dialog.Info(this, "Opname", "Opname GAGAL disimpan. Tidak ada data yang berubah.\n\n" + ex.Message, DialogKind.Error);
         }
     }
 }

@@ -97,7 +97,7 @@ public class FrmPengeluaran : ThemedForm
 
     private void Save()
     {
-        if (!CurrencyHelper.TryParse(_txtAmount.Text, out var amount)) { MessageBox.Show("Jumlah harus angka.", "Pengeluaran"); return; }
+        if (!CurrencyHelper.TryParse(_txtAmount.Text, out var amount)) { Dialog.Info(this, "Pengeluaran", "Jumlah harus angka.", DialogKind.Info); return; }
         try
         {
             ExpenseService.Add(_cmbCategory.Text, _txtDesc.Text, amount, _chkCash.Checked, AuthService.CurrentUser!.Id);
@@ -105,15 +105,14 @@ public class FrmPengeluaran : ThemedForm
             if (_dtTo.Value.Date < DateTime.Today) _dtTo.Value = DateTime.Today; else Reload();
             _txtAmount.Focus();
         }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Pengeluaran", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (Exception ex) { Dialog.Info(this, "Pengeluaran", ex.Message, DialogKind.Warning); }
     }
 
     private void Delete()
     {
         if (_grid.CurrentRow?.DataBoundItem is not ExpenseRow row) return;
-        if (MessageBox.Show($"Hapus pengeluaran \"{row.Category}\" {CurrencyHelper.Format(row.Amount)}?", "Hapus",
-                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (!Dialog.Confirm(this, "Hapus", $"Hapus pengeluaran \"{row.Category}\" {CurrencyHelper.Format(row.Amount)}?", "Ya", "Tidak", DialogKind.Danger)) return;
         try { ExpenseService.Delete(row.Id); Reload(); }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Pengeluaran", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (Exception ex) { Dialog.Info(this, "Pengeluaran", ex.Message, DialogKind.Warning); }
     }
 }

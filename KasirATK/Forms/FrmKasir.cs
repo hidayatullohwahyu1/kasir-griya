@@ -58,8 +58,8 @@ public class FrmKasir : ThemedForm
     };
     private readonly Label _lblChange = new()
     {
-        AutoSize = false, Width = 340, Height = 64, Font = new Font(Theme.FontName, 13, FontStyle.Bold), ForeColor = Theme.AccentDark,
-        TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false, Tag = "ui"
+        AutoSize = false, Width = 340, Height = 76, Font = new Font(Theme.FontName, 18, FontStyle.Bold), ForeColor = Theme.AccentDark,
+        TextAlign = ContentAlignment.MiddleCenter, UseMnemonic = false, Tag = "ui", BackColor = Theme.Card
     };
     private readonly Label _lblHint = new()
     {
@@ -367,7 +367,7 @@ public class FrmKasir : ThemedForm
             Quantity = 1, UnitPrice = price, LineTotal = price
         };
         _lines.Add(line);
-        _lblChange.Text = "";
+        ClearChange();
         UpdateTotals();
         SelectLast();
     }
@@ -451,7 +451,7 @@ public class FrmKasir : ThemedForm
                 LineTotal = p.SellPrice, Product = p, Units = ProductService.GetUnits(p.Id)
             });
         }
-        _lblChange.Text = "";
+        ClearChange();
         UpdateTotals();
         SetHint($"{p.Name}: stok {p.Stock} {p.BaseUnit}");
         SelectLast();
@@ -473,7 +473,7 @@ public class FrmKasir : ThemedForm
         };
         line.Recalculate(_mode);
         _lines.Add(line);
-        _lblChange.Text = "";
+        ClearChange();
         UpdateTotals();
         BeginQtyEdit(line);
     }
@@ -691,13 +691,11 @@ public class FrmKasir : ThemedForm
             UpdateTotals();
             if (r.Remaining > 0)
             {
-                _lblChange.Text = "BELUM LUNAS\nSisa " + CurrencyHelper.Format(r.Remaining);
-                _lblChange.ForeColor = Theme.Danger;
+                ShowChange("BELUM LUNAS\nSisa " + CurrencyHelper.Format(r.Remaining), Theme.Danger, Theme.DangerSoft);
             }
             else
             {
-                _lblChange.Text = r.Change > 0 ? "Kembalian\n" + CurrencyHelper.Format(r.Change) : "LUNAS";
-                _lblChange.ForeColor = Theme.AccentDark;
+                ShowChange(r.Change > 0 ? "KEMBALIAN\n" + CurrencyHelper.Format(r.Change) : "LUNAS", Theme.Ok, Theme.AccentSoft);
             }
             SetHint($"Tersimpan: {r.InvoiceNo}\nTotal {CurrencyHelper.Format(r.Total)}\nF11 = cetak / lihat nota");
             _lastSaleId = r.SaleId;
@@ -779,6 +777,20 @@ public class FrmKasir : ThemedForm
     }
 
     private void SetHint(string text) => _lblHint.Text = text;
+
+    /// <summary>Kembalian / sisa ditampilkan besar dengan latar berwarna sampai barang berikutnya discan.</summary>
+    private void ShowChange(string text, Color fore, Color back)
+    {
+        _lblChange.Text = text;
+        _lblChange.ForeColor = fore;
+        _lblChange.BackColor = back;
+    }
+
+    private void ClearChange()
+    {
+        _lblChange.Text = "";
+        _lblChange.BackColor = Theme.Card;
+    }
 
     private readonly System.Windows.Forms.Timer _flash = new() { Interval = 900 };
 

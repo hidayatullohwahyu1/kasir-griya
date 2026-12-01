@@ -36,6 +36,8 @@ lalu lihat `perf.log` di folder yang sama. Hapus `perf.on` untuk mematikan.
   dan **saat aplikasi dibuka bila backup terakhir lebih dari 12 jam** (menangani mati lampu).
 - Setiap backup didahului pemeriksaan keutuhan database. Bila database terdeteksi rusak, backup lama yang
   sehat tidak dihapus dan muncul peringatan.
+- Retensi backup: 30 backup terbaru + 1 backup sehat per minggu (8 minggu) + 1 per bulan (12 bulan),
+  baik di folder lokal maupun folder kedua.
 - Atur folder backup kedua (flashdisk) di *Pengaturan → Backup*.
 
 ## Pengembangan

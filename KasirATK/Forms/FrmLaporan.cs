@@ -104,7 +104,7 @@ public class FrmLaporan : ThemedForm
     private void Export()
     {
         var from = _dtFrom.Value.Date; var to = _dtTo.Value.Date;
-        if (from > to) { MessageBox.Show("Tanggal awal melewati tanggal akhir.", "Laporan"); return; }
+        if (from > to) { Dialog.Info(this, "Laporan", "Tanggal awal melewati tanggal akhir.", DialogKind.Info); return; }
 
         using var dlg = new SaveFileDialog
         {
@@ -117,20 +117,18 @@ public class FrmLaporan : ThemedForm
             Cursor = Cursors.WaitCursor;
             ExcelExporter.Export(dlg.FileName, from, to);
             Cursor = Cursors.Default;
-            if (MessageBox.Show("Laporan tersimpan:\n" + dlg.FileName + "\n\nBuka sekarang?", "Ekspor Excel",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+            if (Dialog.Confirm(this, "Ekspor Excel", "Laporan tersimpan:\n" + dlg.FileName + "\n\nBuka sekarang?", "Ya", "Tidak", DialogKind.Question))
                 Process.Start(new ProcessStartInfo(dlg.FileName) { UseShellExecute = true });
         }
         catch (IOException)
         {
             Cursor = Cursors.Default;
-            MessageBox.Show("Berkas tidak bisa ditulis. Jika berkas yang sama sedang terbuka di Excel, tutup dulu lalu coba lagi.", "Ekspor Excel",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Dialog.Info(this, "Ekspor Excel", "Berkas tidak bisa ditulis. Jika berkas yang sama sedang terbuka di Excel, tutup dulu lalu coba lagi.", DialogKind.Warning);
         }
         catch (Exception ex)
         {
             Cursor = Cursors.Default;
-            MessageBox.Show("Ekspor gagal:\n" + ex.Message, "Ekspor Excel", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Dialog.Info(this, "Ekspor Excel", "Ekspor gagal:\n" + ex.Message, DialogKind.Error);
         }
     }
 }

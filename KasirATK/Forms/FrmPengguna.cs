@@ -67,7 +67,7 @@ public class FrmPengguna : ThemedForm
         if (u == null) return;
         using var dlg = new FrmPenggunaEdit(u);
         if (dlg.ShowDialog(this) == DialogResult.OK)
-            MessageBox.Show($"PIN {u.Name} sudah diganti.", "Pengguna", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Dialog.Info(this, "Pengguna", $"PIN {u.Name} sudah diganti.", DialogKind.Info);
     }
 
     private void Toggle()
@@ -75,7 +75,7 @@ public class FrmPengguna : ThemedForm
         var u = Selected;
         if (u == null) return;
         try { UserService.SetActive(u.Id, !u.IsActive); Reload(); }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Pengguna", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (Exception ex) { Dialog.Info(this, "Pengguna", ex.Message, DialogKind.Warning); }
     }
 }
 

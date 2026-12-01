@@ -80,10 +80,9 @@ public class FrmPiutang : ThemedForm
         try
         {
             var rest = ReceivableService.AddPayment(r.SaleId, dlg.Method, dlg.Amount, AuthService.CurrentUser!.Id);
-            MessageBox.Show(rest == 0 ? "Nota LUNAS." : $"Tersimpan. Sisa piutang {CurrencyHelper.Format(rest)}.",
-                "Pembayaran", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Dialog.Info(this, "Pembayaran", rest == 0 ? "Nota LUNAS." : $"Tersimpan. Sisa piutang {CurrencyHelper.Format(rest)}.", DialogKind.Info);
         }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Pembayaran", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (Exception ex) { Dialog.Info(this, "Pembayaran", ex.Message, DialogKind.Warning); }
         Reload();
     }
 }

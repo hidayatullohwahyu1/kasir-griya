@@ -22,12 +22,14 @@ public static class BackupService
     {
         LastWarning = null;
         string? local = null;
+        bool healthy;
         try
         {
             // Database rusak (mis. karena mati lampu) tetap dibackup, tapi backup lama yang sehat TIDAK dihapus.
             var check = QuickCheck();
-            local = Database.BackupNow(check == "ok" ? label : label + "-RUSAK");
-            if (check == "ok") Database.PruneBackups();
+            healthy = check == "ok";
+            local = Database.BackupNow(healthy ? label : label + "-RUSAK");
+            if (healthy) Database.PruneBackups();
             else LastWarning = "PERIKSA DATABASE: hasil pemeriksaan \"" + check + "\". Backup lama tidak dihapus. " +
                                "Hubungi pengembang atau pulihkan dari backup (Pengaturan > Backup).";
         }
@@ -45,12 +47,13 @@ public static class BackupService
             if (!Directory.Exists(second))
                 throw new DirectoryNotFoundException($"Folder \"{second}\" tidak ditemukan (flashdisk belum terpasang?).");
             File.Copy(local, Path.Combine(second, Path.GetFileName(local)), true);
-            PruneDir(second, 30);
+            if (healthy) Database.PruneDir(second);
             SettingsService.Set("last_backup2", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
         }
         catch (Exception ex)
         {
-            LastWarning = "Backup ke media kedua GAGAL: " + ex.Message;
+            var msg = "Backup ke media kedua GAGAL: " + ex.Message;
+            LastWarning = LastWarning == null ? msg : LastWarning + "\n\n" + msg;
         }
         return local;
     }
@@ -83,12 +86,6 @@ public static class BackupService
         catch (Exception ex) { return "Backup saat buka aplikasi GAGAL: " + ex.Message; }
     }
 
-    private static void PruneDir(string dir, int keep)
-    {
-        var old = Directory.GetFiles(dir, "kasir_atk_*.db")
-                           .OrderByDescending(f => f, StringComparer.OrdinalIgnoreCase).Skip(keep);
-        foreach (var f in old) { try { File.Delete(f); } catch { } }
-    }
 
     /// <summary>Teks pengingat bila backup ke media kedua belum diatur / sudah lama. Null bila aman.</summary>
     public static string? Reminder()

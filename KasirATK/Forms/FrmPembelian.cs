@@ -80,8 +80,7 @@ public class FrmPembelian : ThemedForm
         {
             if (_lines.Count > 0)
             {
-                if (MessageBox.Show("Pembelian belum disimpan. Tutup dan buang isinya?", "Pembelian",
-                        MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) { e.Cancel = true; return; }
+                if (!Dialog.Confirm(this, "Pembelian", "Pembelian belum disimpan. Tutup dan buang isinya?", "Ya", "Tidak", DialogKind.Danger)) { e.Cancel = true; return; }
                 DraftService.Delete(DraftName);          // sengaja dibuang: jangan ditawarkan lagi
             }
         };
@@ -129,12 +128,12 @@ public class FrmPembelian : ThemedForm
         if (d == null || d.Lines.Count == 0 || _lines.Count > 0) return;
 
         var total = d.Lines.Sum(l => l.Quantity * l.UnitPrice);
-        var ask = MessageBox.Show(
+        var restore = Dialog.Confirm(this, "Pulihkan pembelian",
             $"Ditemukan pembelian yang BELUM DISIMPAN.\n\nTersimpan otomatis: {d.SavedAt:dd/MM/yyyy HH:mm}\n" +
             $"Pemasok: {(string.IsNullOrWhiteSpace(d.Supplier) ? "-" : d.Supplier)}\nIsi: {d.Lines.Count} barang, total {CurrencyHelper.Format(total)}\n\n" +
-            "Lanjutkan pekerjaan tadi?\n(Ya = pulihkan,  Tidak = buang)",
-            "Pulihkan pembelian", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-        if (ask != DialogResult.Yes) { DraftService.Delete(DraftName); return; }
+            "Lanjutkan pekerjaan tadi?",
+            "Pulihkan", "Buang");
+        if (!restore) { DraftService.Delete(DraftName); return; }
 
         int missing = 0;
         _restoring = true;
@@ -229,8 +228,8 @@ public class FrmPembelian : ThemedForm
 
         var summary = string.Join("\n", _lines.Take(8).Select(l => $"- {l.ItemName}: {l.Quantity:N0} {l.UnitName} x {CurrencyHelper.Format(l.UnitPrice)}"));
         if (_lines.Count > 8) summary += $"\n... dan {_lines.Count - 8} lainnya";
-        if (MessageBox.Show($"Simpan pembelian?\n\n{summary}\n\nTotal {CurrencyHelper.Format(_lines.Sum(l => l.LineTotal))}\n\n" +
-                            "Stok dan HPP rata-rata akan diperbarui.", "Konfirmasi", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+        if (!Dialog.Confirm(this, "Konfirmasi", $"Simpan pembelian?\n\n{summary}\n\nTotal {CurrencyHelper.Format(_lines.Sum(l => l.LineTotal))}\n\n" +
+                            "Stok dan HPP rata-rata akan diperbarui.", "Ya", "Tidak", DialogKind.Question))
             return;
 
         try
@@ -243,8 +242,7 @@ public class FrmPembelian : ThemedForm
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Pembelian GAGAL disimpan. Tidak ada data yang berubah.\n\n" + ex.Message,
-                "Pembelian", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Dialog.Info(this, "Pembelian", "Pembelian GAGAL disimpan. Tidak ada data yang berubah.\n\n" + ex.Message, DialogKind.Error);
         }
         _txtSearch.Focus();
     }

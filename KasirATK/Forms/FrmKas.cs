@@ -94,9 +94,9 @@ public class FrmKas : ThemedForm
     {
         var text = InputBox.Show(this, "Buka kas", "Uang di laci saat ini (kas awal, Rp). Boleh 0.", "0");
         if (text == null) return;
-        if (!CurrencyHelper.TryParse(text, out var amount)) { MessageBox.Show("Jumlah harus angka.", "Kas"); return; }
+        if (!CurrencyHelper.TryParse(text, out var amount)) { Dialog.Info(this, "Kas", "Jumlah harus angka.", DialogKind.Info); return; }
         try { CashService.Open(amount, AuthService.CurrentUser!.Id); Reload(); }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Kas", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (Exception ex) { Dialog.Info(this, "Kas", ex.Message, DialogKind.Warning); }
     }
 
     private void CloseShift()
@@ -106,11 +106,10 @@ public class FrmKas : ThemedForm
         using var dlg = new FrmTutupKas(open);
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         var d = dlg.Difference;
-        MessageBox.Show(d == 0 ? "Kas ditutup. Uang PAS." :
-                        d > 0 ? $"Kas ditutup. Uang LEBIH {CurrencyHelper.Format(d)}." : $"Kas ditutup. Uang KURANG {CurrencyHelper.Format(-d)}.",
-                        "Tutup kas", MessageBoxButtons.OK, d == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        Dialog.Info(this, "Tutup kas", d == 0 ? "Kas ditutup. Uang PAS." :
+                        d > 0 ? $"Kas ditutup. Uang LEBIH {CurrencyHelper.Format(d)}." : $"Kas ditutup. Uang KURANG {CurrencyHelper.Format(-d)}.", DialogKind.Info);
         if (BackupService.LastWarning != null)
-            MessageBox.Show(BackupService.LastWarning + "\n\nColokkan flashdisk lalu klik Backup di menu utama.", "Backup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Dialog.Info(this, "Backup", BackupService.LastWarning + "\n\nColokkan flashdisk lalu klik Backup di menu utama.", DialogKind.Warning);
         Reload();
     }
 
@@ -118,9 +117,9 @@ public class FrmKas : ThemedForm
     {
         var text = InputBox.Show(this, "Tambah uang ke laci", "Jumlah uang yang dimasukkan ke laci (mis. tukar receh, modal tambahan), Rp:");
         if (text == null) return;
-        if (!CurrencyHelper.TryParse(text, out var amount) || amount <= 0) { MessageBox.Show("Jumlah harus angka lebih dari 0.", "Kas"); return; }
+        if (!CurrencyHelper.TryParse(text, out var amount) || amount <= 0) { Dialog.Info(this, "Kas", "Jumlah harus angka lebih dari 0.", DialogKind.Info); return; }
         var note = InputBox.Show(this, "Tambah uang ke laci", "Keterangan (boleh kosong):");
         try { ExpenseService.AddCashIn(amount, note, AuthService.CurrentUser!.Id); Reload(); }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Kas", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (Exception ex) { Dialog.Info(this, "Kas", ex.Message, DialogKind.Warning); }
     }
 }

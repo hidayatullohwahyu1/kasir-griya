@@ -88,6 +88,6 @@ public class FrmPelanggan : ThemedForm
         var c = Selected;
         if (c == null) return;
         try { CustomerService.SetActive(c.Id, !c.IsActive); Reload(); }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Pelanggan", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (Exception ex) { Dialog.Info(this, "Pelanggan", ex.Message, DialogKind.Warning); }
     }
 }

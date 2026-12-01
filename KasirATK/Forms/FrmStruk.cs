@@ -1,3 +1,4 @@
+using KasirATK.UI;
 using KasirATK.Services;
 
 namespace KasirATK.Forms;
@@ -49,8 +50,7 @@ public class FrmStruk : ThemedForm
         try { ReceiptService.Print(_lines); }
         catch (Exception ex)
         {
-            MessageBox.Show("Gagal mencetak. Transaksi tetap tersimpan.\n\n" + ex.Message, "Cetak nota",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Dialog.Info(this, "Cetak nota", "Gagal mencetak. Transaksi tetap tersimpan.\n\n" + ex.Message, DialogKind.Warning);
         }
     }
 
@@ -60,8 +60,7 @@ public class FrmStruk : ThemedForm
         try { ReceiptService.PrintSale(saleId); }
         catch (Exception ex)
         {
-            MessageBox.Show(owner, "Nota tersimpan, tetapi gagal dicetak:\n" + ex.Message + "\n\nCetak ulang dengan F11 (Kasir) atau dari menu Riwayat.",
-                "Cetak nota", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Dialog.Info(owner, "Cetak nota", "Nota tersimpan, tetapi gagal dicetak:\n" + ex.Message + "\n\nCetak ulang dengan F11 (Kasir) atau dari menu Riwayat.", DialogKind.Warning);
         }
     }
 }

@@ -142,12 +142,11 @@ public class FrmBarang : ThemedForm
         try
         {
             ImportService.CreateTemplate(dlg.FileName);
-            MessageBox.Show("Template dibuat. Buka di Excel, hapus 2 baris contoh, isi barang Anda, simpan, lalu klik Impor Excel.",
-                "Template", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Dialog.Info(this, "Template", "Template dibuat. Buka di Excel, hapus 2 baris contoh, isi barang Anda, simpan, lalu klik Impor Excel.", DialogKind.Info);
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Gagal membuat template (tutup file jika sedang terbuka di Excel):\n" + ex.Message, "Template");
+            Dialog.Info(this, "Template", "Gagal membuat template (tutup file jika sedang terbuka di Excel):\n" + ex.Message, DialogKind.Info);
         }
     }
 
@@ -166,12 +165,11 @@ public class FrmBarang : ThemedForm
             if (r.Skipped.Count > 0)
                 msg += $"\n\n{r.Skipped.Count} baris dilewati:\n" + string.Join("\n", r.Skipped.Take(15)) +
                        (r.Skipped.Count > 15 ? "\n..." : "");
-            MessageBox.Show(msg, "Impor selesai", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Dialog.Info(this, "Impor selesai", msg, DialogKind.Info);
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Impor GAGAL (tidak ada data yang masuk). Pastikan file .xlsx tidak sedang terbuka di Excel.\n\n" + ex.Message,
-                "Impor", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Dialog.Info(this, "Impor", "Impor GAGAL (tidak ada data yang masuk). Pastikan file .xlsx tidak sedang terbuka di Excel.\n\n" + ex.Message, DialogKind.Error);
         }
     }
 
@@ -180,8 +178,7 @@ public class FrmBarang : ThemedForm
         var p = Selected;
         if (p == null) return;
         var action = p.IsActive ? "menonaktifkan" : "mengaktifkan";
-        if (MessageBox.Show($"Yakin {action} \"{p.Name}\"?", "Konfirmasi",
-                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (!Dialog.Confirm(this, "Konfirmasi", $"Yakin {action} \"{p.Name}\"?", "Ya", "Tidak", DialogKind.Question)) return;
         ProductService.SetActive(p.Id, !p.IsActive);
         Reload();
     }

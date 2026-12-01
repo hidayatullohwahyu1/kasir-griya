@@ -282,7 +282,7 @@ public class FrmMain : ThemedForm
     private void RefreshDashboard()
     {
         try { using (Helpers.Perf.Time("isi dashboard")) Fill(); }
-        catch (Exception ex) { MessageBox.Show("Gagal memuat ringkasan:\n" + ex.Message, "Kasir ATK", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (Exception ex) { Dialog.Info(this, "Kasir ATK", "Gagal memuat ringkasan:\n" + ex.Message, DialogKind.Warning); }
     }
 
     private void Fill()

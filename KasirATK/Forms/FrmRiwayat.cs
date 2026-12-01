@@ -137,12 +137,11 @@ public class FrmRiwayat : ThemedForm
     {
         var s = Selected;
         if (s == null) return;
-        if (s.Status != "SELESAI") { MessageBox.Show("Nota ini sudah dibatalkan.", "VOID"); return; }
+        if (s.Status != "SELESAI") { Dialog.Info(this, "VOID", "Nota ini sudah dibatalkan.", DialogKind.Info); return; }
 
         var reason = InputBox.Show(this, "Batalkan nota", $"Alasan membatalkan {s.InvoiceNo} ({CurrencyHelper.Format(s.Total)}):");
         if (string.IsNullOrWhiteSpace(reason)) return;
-        if (MessageBox.Show($"Batalkan {s.InvoiceNo}?\nStok akan dikembalikan. Tindakan ini tidak bisa dibatalkan.",
-                "Konfirmasi VOID", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+        if (!Dialog.Confirm(this, "Konfirmasi VOID", $"Batalkan {s.InvoiceNo}?\nStok akan dikembalikan. Tindakan ini tidak bisa dibatalkan.", "Ya", "Tidak", DialogKind.Danger)) return;
 
         try
         {
@@ -151,7 +150,7 @@ public class FrmRiwayat : ThemedForm
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "VOID gagal", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Dialog.Info(this, "VOID gagal", ex.Message, DialogKind.Error);
         }
     }
 }

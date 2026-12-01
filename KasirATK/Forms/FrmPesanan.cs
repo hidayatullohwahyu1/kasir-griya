@@ -102,7 +102,7 @@ public class FrmPesanan : ThemedForm
     {
         using var dlg = new FrmPesananBaru();
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
-        MessageBox.Show("Pesanan tersimpan: " + dlg.CreatedOrderNo, "Pesanan", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        Dialog.Info(this, "Pesanan", "Pesanan tersimpan: " + dlg.CreatedOrderNo, DialogKind.Info);
         Reload();
     }
 
@@ -111,17 +111,16 @@ public class FrmPesanan : ThemedForm
         var o = Selected;
         if (o == null) return;
         try { OrderService.Advance(o.Id); Reload(); }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Pesanan", MessageBoxButtons.OK, MessageBoxIcon.Information); }
+        catch (Exception ex) { Dialog.Info(this, "Pesanan", ex.Message, DialogKind.Info); }
     }
 
     private void Pickup()
     {
         var o = Selected;
         if (o == null) return;
-        if (!o.IsActive) { MessageBox.Show("Pesanan ini sudah diambil atau dibatalkan.", "Pesanan"); return; }
+        if (!o.IsActive) { Dialog.Info(this, "Pesanan", "Pesanan ini sudah diambil atau dibatalkan.", DialogKind.Info); return; }
         if (o.Status != "SELESAI" &&
-            MessageBox.Show("Status pesanan belum \"Selesai\". Tetap diambil sekarang?", "Pesanan",
-                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            !Dialog.Confirm(this, "Pesanan", "Status pesanan belum \"Selesai\". Tetap diambil sekarang?", "Ya", "Tidak", DialogKind.Question)) return;
 
         using var kasir = new FrmKasir(o);
         kasir.ShowDialog(this);
@@ -132,17 +131,17 @@ public class FrmPesanan : ThemedForm
     {
         var o = Selected;
         if (o == null) return;
-        if (!o.IsActive) { MessageBox.Show("Pesanan ini sudah diambil atau dibatalkan.", "Pesanan"); return; }
+        if (!o.IsActive) { Dialog.Info(this, "Pesanan", "Pesanan ini sudah diambil atau dibatalkan.", DialogKind.Info); return; }
 
         var msg = $"Batalkan pesanan {o.OrderNo} ({o.CustomerName})?";
         if (o.DpPaid > 0) msg += $"\n\nDP {CurrencyHelper.Format(o.DpPaid)} akan dicatat DIKEMBALIKAN. Serahkan uang itu kepada pelanggan.";
-        if (MessageBox.Show(msg, "Batalkan pesanan", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+        if (!Dialog.Confirm(this, "Batalkan pesanan", msg, "Batalkan pesanan", "Kembali", DialogKind.Danger)) return;
         try
         {
             var refund = OrderService.Cancel(o.Id, AuthService.CurrentUser!.Id);
-            if (refund > 0) MessageBox.Show($"Kembalikan DP {CurrencyHelper.Format(refund)} kepada pelanggan.", "Pesanan dibatalkan");
+            if (refund > 0) Dialog.Info(this, "Pesanan dibatalkan", $"Kembalikan DP {CurrencyHelper.Format(refund)} kepada pelanggan.", DialogKind.Info);
             Reload();
         }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Pesanan", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (Exception ex) { Dialog.Info(this, "Pesanan", ex.Message, DialogKind.Warning); }
     }
 }

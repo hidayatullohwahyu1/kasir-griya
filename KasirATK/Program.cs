@@ -1,3 +1,4 @@
+using KasirATK.UI;
 using KasirATK.Data;
 using KasirATK.Forms;
 using KasirATK.Services;
@@ -32,8 +33,7 @@ static class Program
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Database gagal disiapkan:\n\n" + ex.Message,
-                "Kasir ATK", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Dialog.Info(null, "Kasir ATK", "Database gagal disiapkan:\n\n" + ex.Message, DialogKind.Error);
             return;
         }
 
@@ -43,7 +43,7 @@ static class Program
         Helpers.Perf.Mark("siap tampil login");
         _ = Task.Run(FrmMain.WarmUp);          // dashboard pertama langsung cepat (berjalan saat PIN diketik)
         if (startWarning != null)
-            MessageBox.Show(startWarning, "Kasir ATK", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Dialog.Info(null, "Kasir ATK", startWarning, DialogKind.Warning);
 
         do
         {
@@ -77,10 +77,9 @@ static class Program
             }
             catch { /* log gagal tidak boleh membuat error baru */ }
 
-            MessageBox.Show("Terjadi kesalahan:\n\n" + ex.Message +
+            Dialog.Info(null, "Kasir ATK", "Terjadi kesalahan:\n\n" + ex.Message +
                 "\n\nData yang sudah disimpan tetap aman. Rincian teknis dicatat di error.log (folder data aplikasi). " +
-                "Jika berulang, kirim file itu ke pengembang.",
-                "Kasir ATK", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                "Jika berulang, kirim file itu ke pengembang.", DialogKind.Warning);
         }
         finally { _reporting = false; }
     }

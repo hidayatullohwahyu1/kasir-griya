@@ -123,8 +123,7 @@ public class FrmJasa : ThemedForm
         _btnSeed.Click += (_, _) =>
         {
             var n = ServiceCatalog.SeedSamples();
-            MessageBox.Show(n == 0 ? "Contoh sudah ada." : $"{n} varian contoh ditambahkan. Harga hanya contoh, ubah sesuai tarif Anda.",
-                "Contoh jasa", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Dialog.Info(this, "Contoh jasa", n == 0 ? "Contoh sudah ada." : $"{n} varian contoh ditambahkan. Harga hanya contoh, ubah sesuai tarif Anda.", DialogKind.Info);
             Reload();
         };
         _chkAll.CheckedChanged += (_, _) => Reload();
@@ -363,8 +362,7 @@ public class FrmJasa : ThemedForm
         var v = Selected;
         if (v == null) return;
         var action = v.IsActive ? "menonaktifkan" : "mengaktifkan";
-        if (MessageBox.Show($"Yakin {action} \"{v.ServiceName} {v.Name}\"?", "Konfirmasi",
-                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (!Dialog.Confirm(this, "Konfirmasi", $"Yakin {action} \"{v.ServiceName} {v.Name}\"?", "Ya", "Tidak", DialogKind.Question)) return;
         ServiceCatalog.SetVariantActive(v.Id, !v.IsActive);
         Reload();
     }

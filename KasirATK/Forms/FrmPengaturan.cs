@@ -167,8 +167,7 @@ public class FrmPengaturan : ThemedForm
         if (wantDark == Theme.IsDark) return;
 
         SettingsService.Set("theme", wantDark ? "DARK" : "LIGHT");
-        if (MessageBox.Show("Tema " + (wantDark ? "Gelap" : "Terang") + " dipakai setelah aplikasi dimulai ulang.\n\nMulai ulang sekarang?",
-                "Tema tampilan", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (!Dialog.Confirm(this, "Tema tampilan", "Tema " + (wantDark ? "Gelap" : "Terang") + " dipakai setelah aplikasi dimulai ulang.\n\nMulai ulang sekarang?", "Ya", "Tidak", DialogKind.Question)) return;
         RestartRequested = true;
         DialogResult = DialogResult.OK;
         Close();
@@ -179,10 +178,10 @@ public class FrmPengaturan : ThemedForm
         var prefix = _txtPrefix.Text.Trim();
         if (prefix.Length == 0 || !prefix.All(char.IsLetterOrDigit))
         {
-            MessageBox.Show("Awalan nomor nota hanya boleh huruf/angka (1-6 karakter).", "Pengaturan");
+            Dialog.Info(this, "Pengaturan", "Awalan nomor nota hanya boleh huruf/angka (1-6 karakter).", DialogKind.Info);
             return false;
         }
-        if (_txtName.Text.Trim().Length == 0) { MessageBox.Show("Nama toko wajib diisi.", "Pengaturan"); return false; }
+        if (_txtName.Text.Trim().Length == 0) { Dialog.Info(this, "Pengaturan", "Nama toko wajib diisi.", DialogKind.Info); return false; }
 
         SettingsService.Set("store_name", _txtName.Text.Trim());
         SettingsService.Set("store_address", _txtAddress.Text.Trim());
@@ -195,7 +194,7 @@ public class FrmPengaturan : ThemedForm
         SettingsService.Set("allow_negative_stock", _chkNegative.Checked ? "1" : "0");
         SettingsService.Set("backup_dir2", _txtDir2.Text.Trim());
         RefreshBackupInfo();
-        MessageBox.Show("Pengaturan tersimpan.", "Pengaturan", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        Dialog.Info(this, "Pengaturan", "Pengaturan tersimpan.", DialogKind.Info);
         return true;
     }
 
@@ -204,7 +203,7 @@ public class FrmPengaturan : ThemedForm
         // Tes memakai nilai yang sedang dipilih di layar: simpan dulu agar sama dengan yang akan dipakai.
         if (!SaveQuiet()) return;
         try { ReceiptService.Print(ReceiptService.BuildSample()); }
-        catch (Exception ex) { MessageBox.Show("Gagal mencetak:\n" + ex.Message, "Tes cetak", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (Exception ex) { Dialog.Info(this, "Tes cetak", "Gagal mencetak:\n" + ex.Message, DialogKind.Warning); }
     }
 
     private bool SaveQuiet()
@@ -219,9 +218,8 @@ public class FrmPengaturan : ThemedForm
         SettingsService.Set("backup_dir2", _txtDir2.Text.Trim());
         var file = BackupService.RunAll("manual");
         RefreshBackupInfo();
-        if (file == null) { MessageBox.Show(BackupService.LastWarning, "Backup", MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
-        MessageBox.Show("Backup tersimpan:\n" + file + (BackupService.LastWarning != null ? "\n\n" + BackupService.LastWarning : SecondOk()),
-            "Backup", MessageBoxButtons.OK, BackupService.LastWarning == null ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        if (file == null) { Dialog.Info(this, "Backup", BackupService.LastWarning ?? "Backup gagal.", DialogKind.Error); return; }
+        Dialog.Info(this, "Backup", "Backup tersimpan:\n" + file + (BackupService.LastWarning != null ? "\n\n" + BackupService.LastWarning : SecondOk()), DialogKind.Info);
     }
 
     private string SecondOk() => BackupService.SecondDir.Length > 0 ? "\n\nSalinan ke media kedua: berhasil." : "";
@@ -235,22 +233,19 @@ public class FrmPengaturan : ThemedForm
         if (!Directory.Exists(Database.BackupDir)) dlg.InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
 
-        if (MessageBox.Show(
-                "PULIHKAN dari:\n" + dlg.FileName + "\n\nSemua data sekarang akan DIGANTI dengan isi backup itu (kondisi sekarang dibackup dulu).\n" +
-                "Transaksi setelah waktu backup akan hilang.\n\nAplikasi akan dimulai ulang. Lanjutkan?",
-                "Pulihkan data", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        if (!Dialog.Confirm(this, "Pulihkan data", "PULIHKAN dari:\n" + dlg.FileName + "\n\nSemua data sekarang akan DIGANTI dengan isi backup itu (kondisi sekarang dibackup dulu).\n" +
+                "Transaksi setelah waktu backup akan hilang.\n\nAplikasi akan dimulai ulang. Lanjutkan?", "Ya", "Tidak", DialogKind.Danger)) return;
         try
         {
             BackupService.Restore(dlg.FileName);
             RestartRequested = true;
-            MessageBox.Show("Data dipulihkan. Aplikasi akan dimulai ulang.", "Pulihkan data", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Dialog.Info(this, "Pulihkan data", "Data dipulihkan. Aplikasi akan dimulai ulang.", DialogKind.Info);
             DialogResult = DialogResult.OK;
             Close();
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Pemulihan dibatalkan, data sekarang tidak berubah.\n\n" + ex.Message, "Pulihkan data",
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Dialog.Info(this, "Pulihkan data", "Pemulihan dibatalkan, data sekarang tidak berubah.\n\n" + ex.Message, DialogKind.Warning);
         }
     }
 }

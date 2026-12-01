@@ -62,16 +62,44 @@ public static class Database
         return file;
     }
 
-    /// <summary>Simpan hanya N backup terbaru di folder Backup.</summary>
-    public static void PruneBackups(int keep = 30)
+    /// <summary>Rapikan folder Backup (lihat <see cref="PruneDir"/>).</summary>
+    public static void PruneBackups() => PruneDir(BackupDir);
+
+    /// <summary>
+    /// Retensi bertingkat agar kerusakan yang baru ketahuan belakangan masih bisa dipulihkan:
+    /// simpan <paramref name="keepRecent"/> backup terbaru, PLUS backup sehat terakhir tiap minggu (8 minggu)
+    /// dan tiap bulan (12 bulan). Backup berlabel "-RUSAK" tidak dipilih sebagai wakil minggu/bulan.
+    /// </summary>
+    public static void PruneDir(string dir, int keepRecent = 30)
     {
-        if (!Directory.Exists(BackupDir)) return;
-        var old = Directory.GetFiles(BackupDir, "kasir_atk_*.db")
-                           .OrderByDescending(f => f, StringComparer.OrdinalIgnoreCase)
-                           .Skip(keep);
-        foreach (var f in old)
+        if (!Directory.Exists(dir)) return;
+        var files = Directory.GetFiles(dir, "kasir_atk_*.db")
+            .Select(f => (File: f, Date: ParseBackupDate(f)))
+            .Where(x => x.Date != null)
+            .OrderByDescending(x => x.Date)
+            .ToList();
+
+        var keep = new HashSet<string>(files.Take(keepRecent).Select(x => x.File), StringComparer.OrdinalIgnoreCase);
+        var healthy = files.Where(x => !x.File.Contains("-RUSAK", StringComparison.OrdinalIgnoreCase)).ToList();
+        var now = DateTime.Now;
+        foreach (var g in healthy.Where(x => x.Date > now.AddDays(-56))
+                                 .GroupBy(x => System.Globalization.ISOWeek.GetYear(x.Date!.Value) * 100 + System.Globalization.ISOWeek.GetWeekOfYear(x.Date!.Value)))
+            keep.Add(g.First().File);                                   // terbaru di minggu itu
+        foreach (var g in healthy.Where(x => x.Date > now.AddMonths(-12)).GroupBy(x => x.Date!.Value.Year * 100 + x.Date!.Value.Month))
+            keep.Add(g.First().File);                                   // terbaru di bulan itu
+
+        foreach (var x in files.Where(x => !keep.Contains(x.File)))
         {
-            try { File.Delete(f); } catch { /* abaikan, coba lagi lain waktu */ }
+            try { File.Delete(x.File); } catch { /* abaikan, coba lagi lain waktu */ }
         }
+    }
+
+    /// <summary>Tanggal dari nama berkas kasir_atk_yyyyMMdd_HHmmss_label.db (null bila tidak cocok: tidak disentuh).</summary>
+    private static DateTime? ParseBackupDate(string file)
+    {
+        var name = Path.GetFileNameWithoutExtension(file);
+        return name.Length >= 25 && DateTime.TryParseExact(name.Substring(10, 15), "yyyyMMdd_HHmmss",
+                   System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d)
+            ? d : null;
     }
 }
