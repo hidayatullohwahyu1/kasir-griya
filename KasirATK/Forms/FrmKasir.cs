@@ -223,6 +223,7 @@ public class FrmKasir : ThemedForm
         Shown += (_, _) =>
         {
             _txtSearch.Focus();
+            Helpers.Perf.Mark("kasir tampil");
             if (CashService.GetOpenShift() == null)
                 SetHint("PERINGATAN: kas belum dibuka. Buka di menu Kas harian agar uang tunai tercatat di laporan kas.");
         };
@@ -405,6 +406,7 @@ public class FrmKasir : ThemedForm
     {
         var q = _txtSearch.Text.Trim();
         if (q.Length == 0) return;
+        using var perf = Helpers.Perf.Time("cari/scan barang");
 
         // Jalur cepat: hasil scan barcode / SKU persis langsung masuk keranjang (pakai indeks).
         var results = ProductService.FindExact(q);
@@ -676,6 +678,7 @@ public class FrmKasir : ThemedForm
     {
         try
         {
+            using var perf = Helpers.Perf.Time("simpan nota");
             var r = SalesService.Save(new SaleRequest
             {
                 Lines = _lines.ToList(), Discount = _discount, Method = method, Received = received, PaidNow = paidNow,

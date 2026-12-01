@@ -63,7 +63,7 @@ public class FrmMain : ThemedForm
         content.BringToFront();                  // Fill harus paling depan agar diatur terakhir
 
         KeyDown += (_, e) => { if (e.KeyCode == Keys.F1) { Open(new FrmKasir()); e.Handled = true; } };
-        Shown += (_, _) => RefreshDashboard();
+        Shown += (_, _) => { RefreshDashboard(); Helpers.Perf.Mark("dashboard tampil"); };
     }
 
     // ------------------------------------------------------------------ sidebar
@@ -281,7 +281,7 @@ public class FrmMain : ThemedForm
 
     private void RefreshDashboard()
     {
-        try { Fill(); }
+        try { using (Helpers.Perf.Time("isi dashboard")) Fill(); }
         catch (Exception ex) { MessageBox.Show("Gagal memuat ringkasan:\n" + ex.Message, "Kasir ATK", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
     }
 
@@ -292,31 +292,21 @@ public class FrmMain : ThemedForm
         var a = today.ToString("yyyy-MM-dd") + " 00:00:00";
         var b = today.ToString("yyyy-MM-dd") + " 23:59:59";
 
-        long count, omzet, lowCount;
-        var byMethod = new Dictionary<string, long>();
-        string store;
-        List<string> lowNames;
-        List<RecentSale> recent;
-        using (var conn = Database.Open())
-        {
-            store = conn.ExecuteScalar<string?>("SELECT value FROM settings WHERE key = 'store_name'") ?? "";
-            var row = conn.QuerySingle(
-                "SELECT COUNT(*) AS n, IFNULL(SUM(total), 0) AS t FROM sales WHERE status = 'SELESAI' AND sale_date >= @a AND sale_date <= @b", new { a, b });
-            count = (long)row.n; omzet = (long)row.t;
-            foreach (var pm in conn.Query(Services.ReportService.SqlPaymentsByMethod, new { a, b }))
-                byMethod[(string)pm.method] = (long)pm.total;
-            lowCount = conn.ExecuteScalar<long>("SELECT COUNT(*) FROM products WHERE is_active = 1 AND min_stock > 0 AND stock <= min_stock");
-            lowNames = conn.Query<string>(
-                "SELECT name FROM products WHERE is_active = 1 AND min_stock > 0 AND stock <= min_stock ORDER BY stock - min_stock LIMIT 4").ToList();
-            recent = conn.Query<RecentSale>(@"
-                SELECT substr(s.sale_date, 12, 5) AS time, s.invoice_no, c.name AS customer_name, s.total, s.status
-                FROM sales s LEFT JOIN customers c ON c.id = s.customer_id
-                WHERE s.sale_date >= @a AND s.sale_date <= @b ORDER BY s.id DESC LIMIT 50", new { a, b }).ToList();
-        }
+        var perfQuery = Helpers.Perf.Time("dashboard: query nota & stok");
+        var d = LoadToday(a, b);
+        long count = d.Count, omzet = d.Omzet, lowCount = d.LowCount;
+        var byMethod = d.ByMethod;
+        string store = d.Store;
+        List<string> lowNames = d.LowNames;
+        List<RecentSale> recent = d.Recent;
+        perfQuery?.Dispose();
+        var perfRest = Helpers.Perf.Time("dashboard: piutang/kas/backup");
         var (recvCount, recvTotal) = ReceivableService.Summary();
         var (orderCount, orderOverdue) = OrderService.ActiveSummary();
         var shift = CashService.GetOpenShift();
         var reminder = BackupService.Reminder();
+        perfRest?.Dispose();
+        using var perfUi = Helpers.Perf.Time("dashboard: tampilan");
 
         // sapaan
         var hour = DateTime.Now.Hour;
@@ -363,6 +353,48 @@ public class FrmMain : ThemedForm
     }
 
     private static readonly System.Globalization.CultureInfo Id = new("id-ID");
+
+    private sealed record TodayData(string Store, long Count, long Omzet, Dictionary<string, long> ByMethod,
+                                    long LowCount, List<string> LowNames, List<RecentSale> Recent);
+
+    private static TodayData LoadToday(string a, string b)
+    {
+        using var conn = Database.Open();
+        var store = conn.ExecuteScalar<string?>("SELECT value FROM settings WHERE key = 'store_name'") ?? "";
+        var row = conn.QuerySingle(
+            "SELECT COUNT(*) AS n, IFNULL(SUM(total), 0) AS t FROM sales WHERE status = 'SELESAI' AND sale_date >= @a AND sale_date <= @b", new { a, b });
+        var byMethod = new Dictionary<string, long>();
+        foreach (var pm in conn.Query(Services.ReportService.SqlPaymentsByMethod, new { a, b }))
+            byMethod[(string)pm.method] = (long)pm.total;
+        var lowCount = conn.ExecuteScalar<long>("SELECT COUNT(*) FROM products WHERE is_active = 1 AND min_stock > 0 AND stock <= min_stock");
+        var lowNames = conn.Query<string>(
+            "SELECT name FROM products WHERE is_active = 1 AND min_stock > 0 AND stock <= min_stock ORDER BY stock - min_stock LIMIT 4").ToList();
+        var recent = conn.Query<RecentSale>(@"
+            SELECT substr(s.sale_date, 12, 5) AS time, s.invoice_no, c.name AS customer_name, s.total, s.status
+            FROM sales s LEFT JOIN customers c ON c.id = s.customer_id
+            WHERE s.sale_date >= @a AND s.sale_date <= @b ORDER BY s.id DESC LIMIT 50", new { a, b }).ToList();
+        return new TodayData(store, (long)row.n, (long)row.t, byMethod, lowCount, lowNames, recent);
+    }
+
+    /// <summary>
+    /// Dipanggil di latar belakang selama layar login terbuka: menyiapkan pustaka database (Dapper, SQLite) dan
+    /// menjalankan query dashboard + pencarian barang sekali, supaya dashboard dan scan pertama langsung cepat.
+    /// Hanya membaca; kegagalan diabaikan.
+    /// </summary>
+    public static void WarmUp()
+    {
+        try
+        {
+            var day = DateTime.Today.ToString("yyyy-MM-dd");
+            LoadToday(day + " 00:00:00", day + " 23:59:59");
+            ReceivableService.Summary();
+            OrderService.ActiveSummary();
+            CashService.GetOpenShift();
+            ProductService.FindExact("-");
+            ProductService.Search("-", false);
+        }
+        catch { /* hanya pemanasan */ }
+    }
 
     private void AddAlert(string text, Color color)
     {

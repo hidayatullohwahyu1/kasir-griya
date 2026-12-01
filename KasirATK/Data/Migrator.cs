@@ -33,12 +33,22 @@ CREATE INDEX IF NOT EXISTS ix_products_barcode  ON products(barcode COLLATE NOCA
 CREATE INDEX IF NOT EXISTS ix_products_sku_nc   ON products(sku COLLATE NOCASE);
 ";
 
+    /// <summary>
+    /// Versi 4: indeks sebagian untuk nota yang belum lunas (dashboard & menu Piutang tidak perlu memindai
+    /// seluruh nota bertahun-tahun). Hanya menambah indeks, data tidak berubah.
+    /// </summary>
+    public const string Migration4 = @"
+CREATE INDEX IF NOT EXISTS ix_sales_open ON sales(sale_date)
+  WHERE status = 'SELESAI' AND payment_status <> 'LUNAS';
+";
+
     // Resource = nama berkas Embedded Resource, atau null bila SQL ada di kolom Sql.
     private static readonly (int Version, string? Resource, string? Sql)[] Migrations =
     {
         (1, "Schema.sql", null),
         (2, null, Migration2),
         (3, null, Migration3),
+        (4, null, Migration4),
     };
 
     public static int LatestVersion => Migrations.Max(m => m.Version);

@@ -27,7 +27,7 @@ static class Program
         try
         {
             Database.EnsureFolders();
-            Migrator.Run();
+            using (Helpers.Perf.Time("migrasi database")) Migrator.Run();
             KasirATK.UI.Theme.Use(SettingsService.Get("theme") == "DARK");   // harus sebelum form dibuat
         }
         catch (Exception ex)
@@ -38,7 +38,10 @@ static class Program
         }
 
         // Setelah mati lampu tidak ada backup penutupan: periksa database dan backup bila backup terakhir sudah lama.
-        var startWarning = BackupService.BackupOnStartIfStale();
+        string? startWarning;
+        using (Helpers.Perf.Time("cek & backup saat buka")) startWarning = BackupService.BackupOnStartIfStale();
+        Helpers.Perf.Mark("siap tampil login");
+        _ = Task.Run(FrmMain.WarmUp);          // dashboard pertama langsung cepat (berjalan saat PIN diketik)
         if (startWarning != null)
             MessageBox.Show(startWarning, "Kasir ATK", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 

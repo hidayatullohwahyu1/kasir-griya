@@ -13,11 +13,12 @@ dotnet list $proj package --vulnerable --include-transitive
 
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 
+# Tanpa kompresi: buka aplikasi ~0,8 dtk vs ~1,5 dtk (exe lebih besar, ~150 MB).
 dotnet publish $proj -c Release -r "win-$Arch" --self-contained true `
     -p:PublishReadyToRun=true `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
-    -p:EnableCompressionInSingleFile=true `
+    -p:EnableCompressionInSingleFile=false `
     -o $out
 if ($LASTEXITCODE -ne 0) { throw "Publish gagal." }
 

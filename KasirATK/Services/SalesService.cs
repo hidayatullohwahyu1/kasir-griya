@@ -115,8 +115,9 @@ public static class SalesService
             if (string.IsNullOrWhiteSpace(prefix)) prefix = "INV";
             var head = $"{prefix}-{now:yyyyMMdd}-";
             var seq = conn.ExecuteScalar<long>(
-                "SELECT IFNULL(MAX(CAST(substr(invoice_no, -4) AS INTEGER)), 0) + 1 FROM sales WHERE invoice_no LIKE @like",
-                new { like = head + "%" }, tx);
+                // Rentang (bukan LIKE) agar memakai indeks UNIQUE invoice_no: tidak memindai semua nota.
+                "SELECT IFNULL(MAX(CAST(substr(invoice_no, -4) AS INTEGER)), 0) + 1 FROM sales WHERE invoice_no >= @lo AND invoice_no <= @hi",
+                new { lo = head, hi = head + "~" }, tx);
             var invoiceNo = head + seq.ToString("D4");
 
             // 3. Kepala nota

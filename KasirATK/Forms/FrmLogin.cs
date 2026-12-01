@@ -71,7 +71,7 @@ public class FrmLogin : ThemedForm
         layout.Controls.Add(_btnOk);
 
         _btnOk.Click += (_, _) => Submit();
-        Shown += (_, _) => (_setupMode ? _txtName : (Control)_txtPin).Focus();
+        Shown += (_, _) => { (_setupMode ? _txtName : (Control)_txtPin).Focus(); Helpers.Perf.Mark("login tampil"); };
     }
 
     private void Submit()
