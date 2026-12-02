@@ -5,7 +5,19 @@ pesanan, piutang, pelanggan, stok & opname, pembelian, kas harian, pengeluaran, 
 
 **100% offline.** Tidak butuh internet. Semua data tersimpan di PC toko (SQLite).
 
-## Pasang di PC toko (tanpa internet)
+## Pasang di PC toko dengan installer (disarankan)
+1. Di PC pengembang (sekali saja: `winget install JRSoftware.InnoSetup`), buat installer:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File KasirATK\publish.ps1 -Installer
+   ```
+   Hasil: `publish\KasirATK-Setup-<versi>-x64.exe` (±45 MB, satu file). Versi = tanggal hari ini.
+2. Salin file Setup ke PC toko (flashdisk), jalankan, klik Next sampai selesai (perlu izin Administrator).
+   Program dipasang di `Program Files\KasirATK`, dengan shortcut di menu Start dan (pilihan) Desktop.
+3. **Update** = jalankan Setup versi baru di atas versi lama. Aplikasi yang sedang terbuka ditutup otomatis.
+4. **Uninstall** (Settings → Apps → Kasir ATK) hanya menghapus program; database dan backup di
+   `%LOCALAPPDATA%\KasirATK` **tidak pernah dihapus** oleh installer maupun uninstall.
+
+## Pasang di PC toko tanpa installer (portable)
 1. Di PC pengembang, buat paket:
    ```powershell
    powershell -ExecutionPolicy Bypass -File KasirATK\publish.ps1
