@@ -163,9 +163,13 @@ public static class ReceiptService
     }
 
     /// <summary>Cetak nota. Melempar error bila printer bermasalah; pemanggil menampilkan pesan (transaksi sudah aman tersimpan).</summary>
-    public static void PrintSale(long saleId) => Print(Build(saleId));
+    public static string PrintSale(long saleId) => Print(Build(saleId));
 
-    public static void Print(IReadOnlyList<string> lines)
+    /// <summary>
+    /// Kirim nota ke printer (tanpa kotak pilihan printer). Mengembalikan nama printer yang dipakai,
+    /// untuk pesan "Nota dikirim ke printer ...". Terkirim ke antrean Windows belum berarti kertas sudah keluar.
+    /// </summary>
+    public static string Print(IReadOnlyList<string> lines)
     {
         var widthMm = WidthMm;
         var chars = CharsPerLine(widthMm);
@@ -212,5 +216,10 @@ public static class ReceiptService
             e.HasMorePages = false;
         };
         doc.Print();
+        return doc.PrinterSettings.PrinterName;
     }
+
+    /// <summary>Pesan setelah nota terkirim ke printer.</summary>
+    public static string SentMessage(string printer) =>
+        $"Nota dikirim ke printer \"{printer}\".\n\nBila kertas tidak keluar: periksa printer menyala, kertas terpasang, dan kabel USB.";
 }

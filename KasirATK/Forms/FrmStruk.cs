@@ -47,20 +47,27 @@ public class FrmStruk : ThemedForm
 
     private void PrintNow()
     {
-        try { ReceiptService.Print(_lines); }
+        string printer;
+        try { printer = ReceiptService.Print(_lines); }
         catch (Exception ex)
         {
             Dialog.Info(this, "Cetak nota", "Gagal mencetak. Transaksi tetap tersimpan.\n\n" + ex.Message, DialogKind.Warning);
+            return;
         }
+        Dialog.Info(this, "Cetak nota", ReceiptService.SentMessage(printer), DialogKind.Info);
     }
 
-    /// <summary>Cetak langsung tanpa pratinjau (untuk cetak otomatis). Kegagalan hanya dilaporkan, tidak membatalkan apa pun.</summary>
-    public static void TryPrint(IWin32Window? owner, long saleId)
+    /// <summary>
+    /// Cetak langsung tanpa pratinjau (untuk cetak otomatis). Kegagalan dilaporkan dengan kotak pesan, tidak membatalkan apa pun.
+    /// Berhasil: mengembalikan nama printer (pemanggil cukup menampilkan keterangan singkat, tanpa kotak pesan). Gagal: null.
+    /// </summary>
+    public static string? TryPrint(IWin32Window? owner, long saleId)
     {
-        try { ReceiptService.PrintSale(saleId); }
+        try { return ReceiptService.PrintSale(saleId); }
         catch (Exception ex)
         {
             Dialog.Info(owner, "Cetak nota", "Nota tersimpan, tetapi gagal dicetak:\n" + ex.Message + "\n\nCetak ulang dengan F11 (Kasir) atau dari menu Riwayat.", DialogKind.Warning);
+            return null;
         }
     }
 }

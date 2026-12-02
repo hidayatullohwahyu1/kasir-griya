@@ -855,7 +855,9 @@ public class FrmKasir : ThemedForm
             }
             SetHint($"Tersimpan: {r.InvoiceNo}\nTotal {CurrencyHelper.Format(r.Total)}\nF11 = cetak / lihat nota");
             _lastSaleId = r.SaleId;
-            if (SettingsService.Get("auto_print_receipt") == "1") FrmStruk.TryPrint(this, r.SaleId);
+            // Cetak otomatis: tanpa kotak pesan (alur kasir tetap cepat), cukup keterangan printer di bawah ringkasan.
+            if (SettingsService.Get("auto_print_receipt") == "1" && FrmStruk.TryPrint(this, r.SaleId) is string printer)
+                SetHint($"Tersimpan: {r.InvoiceNo}\nTotal {CurrencyHelper.Format(r.Total)}\nNota dikirim ke printer \"{printer}\"");
 
             if (_order != null)
             {

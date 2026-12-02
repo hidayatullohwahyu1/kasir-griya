@@ -202,7 +202,11 @@ public class FrmPengaturan : ThemedForm
     {
         // Tes memakai nilai yang sedang dipilih di layar: simpan dulu agar sama dengan yang akan dipakai.
         if (!SaveQuiet()) return;
-        try { ReceiptService.Print(ReceiptService.BuildSample()); }
+        try
+        {
+            var printer = ReceiptService.Print(ReceiptService.BuildSample());
+            Dialog.Info(this, "Tes cetak", ReceiptService.SentMessage(printer), DialogKind.Info);
+        }
         catch (Exception ex) { Dialog.Info(this, "Tes cetak", "Gagal mencetak:\n" + ex.Message, DialogKind.Warning); }
     }
 
