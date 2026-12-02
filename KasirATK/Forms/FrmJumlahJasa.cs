@@ -13,42 +13,68 @@ public class FrmJumlahJasa : ThemedForm
     private readonly TextBox _txt1 = new() { Font = new Font(Theme.FontName, 16), TextAlign = HorizontalAlignment.Right, Width = 150 };
     private readonly TextBox _txt2 = new() { Font = new Font(Theme.FontName, 16), TextAlign = HorizontalAlignment.Right, Width = 150 };
     private readonly Label _lblPreview = new() { AutoSize = false, Font = Theme.Body, UseMnemonic = false };
+    private readonly Label _lblMoney = new() { AutoSize = false, Font = Theme.BodyBold, UseMnemonic = false, ForeColor = Theme.AccentDark };
     private readonly Func<long, long, (bool Ok, string Text)> _preview;
+    private readonly Func<long, (long Value1, string Note)>? _fromMoney;
+    private bool _settingFromMoney;
 
     public long Value1 { get; private set; }
     public long Value2 { get; private set; }
 
-    public FrmJumlahJasa(string title, string label1, string label2, long default2, Func<long, long, (bool Ok, string Text)> preview)
+    /// <param name="fromMoney">
+    /// Bila diisi, tampil tombol "Hitung dari uang (F5)": kasir mengetik uang pembeli, fungsi ini mengembalikan
+    /// angka pertama terbanyak yang cukup (Value1 = 0 bila tidak cukup) dan catatan untuk ditampilkan; angka kedua menjadi 1.
+    /// </param>
+    public FrmJumlahJasa(string title, string label1, string label2, long default2, Func<long, long, (bool Ok, string Text)> preview,
+        Func<long, (long Value1, string Note)>? fromMoney = null)
     {
         _preview = preview;
+        _fromMoney = fromMoney;
         Text = title;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
         MaximizeBox = MinimizeBox = false;
         ShowInTaskbar = false;
         KeyPreview = true;
-        ClientSize = new Size(440, 270);
+        ClientSize = new Size(480, 280);
 
         var lbl1 = new Label { Text = label1, AutoSize = false, Location = new Point(20, 24), Size = new Size(230, 34), Font = Theme.BodyBold, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
         var lbl2 = new Label { Text = label2, AutoSize = false, Location = new Point(20, 72), Size = new Size(230, 34), Font = Theme.BodyBold, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
-        _txt1.Location = new Point(270, 22);
-        _txt2.Location = new Point(270, 70);
+        _txt1.Location = new Point(310, 22);
+        _txt2.Location = new Point(310, 70);
         _txt2.Text = default2.ToString();
-        _lblPreview.Location = new Point(20, 120);
-        _lblPreview.Size = new Size(400, 84);
+        _lblPreview.Location = new Point(20, 116);
+        _lblPreview.Size = new Size(440, 64);
+        _lblMoney.Location = new Point(20, 182);
+        _lblMoney.Size = new Size(440, 26);
 
         var ok = UiKit.MakeButton("OK  (Enter)", BtnKind.Primary, 40);
         var cancel = UiKit.MakeButton("Batal  (Esc)", BtnKind.Secondary, 40);
-        ok.Width = 150; cancel.Width = 120;
-        ok.Location = new Point(140, 214);
-        cancel.Location = new Point(300, 214);
+        ok.Width = 130; cancel.Width = 110;
+        ok.Location = new Point(220, 222);
+        cancel.Location = new Point(360, 222);
         cancel.DialogResult = DialogResult.Cancel;
         CancelButton = cancel;
 
-        Controls.AddRange(new Control[] { lbl1, _txt1, lbl2, _txt2, _lblPreview, ok, cancel });
+        Controls.AddRange(new Control[] { lbl1, _txt1, lbl2, _txt2, _lblPreview, _lblMoney, ok, cancel });
 
-        _txt1.TextChanged += (_, _) => UpdatePreview();
-        _txt2.TextChanged += (_, _) => UpdatePreview();
+        if (fromMoney != null)
+        {
+            var money = UiKit.MakeButton("Hitung dari uang  (F5)", BtnKind.Secondary, 40);
+            money.Width = 190;
+            money.Location = new Point(20, 222);
+            money.Click += (_, _) => FromMoney();
+            Controls.Add(money);
+            KeyDown += (_, e) =>
+            {
+                if (e.KeyCode != Keys.F5) return;
+                e.Handled = e.SuppressKeyPress = true;
+                FromMoney();
+            };
+        }
+
+        _txt1.TextChanged += (_, _) => { if (!_settingFromMoney) _lblMoney.Text = ""; UpdatePreview(); };
+        _txt2.TextChanged += (_, _) => { if (!_settingFromMoney) _lblMoney.Text = ""; UpdatePreview(); };
         _txt1.KeyDown += (_, e) =>
         {
             if (e.KeyCode != Keys.Enter) return;
@@ -79,6 +105,36 @@ public class FrmJumlahJasa : ThemedForm
         var (ok, text) = _preview(a, b);
         _lblPreview.ForeColor = ok ? Theme.Text : Theme.Danger;
         _lblPreview.Text = text;
+    }
+
+    /// <summary>Kasir mengetik uang pembeli; angka pertama diisi jumlah terbanyak yang cukup, rangkap = 1.</summary>
+    private void FromMoney()
+    {
+        if (_fromMoney == null) return;
+        var text = InputBox.Show(this, "Hitung dari uang", "Uang pembeli (Rp), mis. 3000:");
+        if (text == null) { _txt1.Focus(); return; }
+        if (!CurrencyHelper.TryParse(text, out var amount) || amount <= 0)
+        {
+            _lblMoney.ForeColor = Theme.Danger;
+            _lblMoney.Text = "Uang harus angka lebih dari 0.";
+            return;
+        }
+
+        var (value, note) = _fromMoney(amount);
+        _settingFromMoney = true;
+        try
+        {
+            if (value > 0)
+            {
+                _txt1.Text = value.ToString();
+                _txt2.Text = "1";
+            }
+            _lblMoney.ForeColor = value > 0 ? Theme.AccentDark : Theme.Danger;
+            _lblMoney.Text = note;
+        }
+        finally { _settingFromMoney = false; }
+        _txt1.Focus();
+        _txt1.SelectAll();
     }
 
     private void Accept()

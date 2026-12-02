@@ -587,11 +587,24 @@ public class FrmKasir : ThemedForm
             return $"{pages:N0} halaman × {copies:N0} rangkap\n{sheets}";
         }
 
+        // "Hitung dari uang": halaman terbanyak (rangkap 1) yang harganya tidak melebihi uang pembeli,
+        // memakai hitungan keranjang yang sama (paket, partai per nota, halaman ganjil 2 sisi).
+        (long, string) FromMoney(long amount)
+        {
+            long cheapest = PricingService.CheapestUnitPrice(tiers, v.PackQty, v.PackPrice);
+            if (odd != null) cheapest = Math.Min(cheapest, PricingService.CheapestUnitPrice(oddTiers!, odd.PackQty, odd.PackPrice));
+            long upper = Math.Min(amount / cheapest * 2 + 2, 20_000);
+            long pages = PricingService.MaxCountWithin(amount, upper, n => PreviewDelta(lines => Apply(lines, n, 1)));
+            if (pages == 0) return (0, $"Uang {CurrencyHelper.Format(amount)} belum cukup untuk 1 halaman.");
+            long cost = PreviewDelta(lines => Apply(lines, pages, 1));
+            return (pages, $"Uang {CurrencyHelper.Format(amount)} → {pages:N0} halaman, kembali {CurrencyHelper.Format(amount - cost)}");
+        }
+
         using var dlg = new FrmJumlahJasa(v.FullName, "Jumlah halaman", "Rangkap", 1, (p, c) =>
         {
             long delta = PreviewDelta(lines => Apply(lines, p, c));
             return (true, Describe(p, c) + $"\nTambah ke nota: {CurrencyHelper.Format(delta)}");
-        });
+        }, FromMoney);
         if (dlg.ShowDialog(this) != DialogResult.OK) { _txtSearch.Focus(); return; }
 
         ApplyToCart(lines => Apply(lines, dlg.Value1, dlg.Value2));

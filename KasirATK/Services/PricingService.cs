@@ -174,6 +174,27 @@ public static class PricingService
         return duplex ? (pages / 2 * copies, pages % 2 * copies) : (0, pages * copies);
     }
 
+    /// <summary>
+    /// "Hitung dari uang": jumlah terbanyak n (1..upper) yang harganya cost(n) tidak melebihi uang.
+    /// Dicari satu per satu karena harga tidak selalu naik (99 lembar bisa lebih mahal dari 100 lembar partai).
+    /// Mengembalikan 0 bila uang tidak cukup untuk 1.
+    /// </summary>
+    public static long MaxCountWithin(long amount, long upper, Func<long, long> cost)
+    {
+        long best = 0;
+        for (long n = 1; n <= upper; n++)
+            if (cost(n) <= amount) best = n;
+        return best;
+    }
+
+    /// <summary>Harga per satuan termurah yang mungkin (tarif atau paket), untuk membatasi pencarian MaxCountWithin.</summary>
+    public static long CheapestUnitPrice(IEnumerable<PriceTier> tiers, long packQty, long packPrice)
+    {
+        long min = tiers.Select(t => t.Price).Where(p => p > 0).DefaultIfEmpty(1).Min();
+        if (packQty > 1 && packPrice > 0) min = Math.Min(min, Math.Max(1, packPrice / packQty));
+        return Math.Max(1, min);
+    }
+
     public static TierMode ParseMode(string? value) =>
         string.Equals(value, "MARGINAL", StringComparison.OrdinalIgnoreCase) ? TierMode.Marginal : TierMode.All;
 
