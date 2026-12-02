@@ -169,13 +169,14 @@ public static class ReceiptService
     /// Kirim nota ke printer (tanpa kotak pilihan printer). Mengembalikan nama printer yang dipakai,
     /// untuk pesan "Nota dikirim ke printer ...". Terkirim ke antrean Windows belum berarti kertas sudah keluar.
     /// </summary>
-    public static string Print(IReadOnlyList<string> lines, string? printerName = null)
+    public static string Print(IReadOnlyList<string> lines, string? printerName = null, PrintController? controller = null)
     {
         var widthMm = WidthMm;
         var chars = CharsPerLine(widthMm);
         var printer = (printerName ?? CurrentPrinter()).Trim();
 
         using var doc = new PrintDocument { DocumentName = "Nota" };
+        if (controller != null) doc.PrintController = controller;   // mis. PreviewPrintController untuk uji tanpa kertas
         if (printer.Length > 0) doc.PrinterSettings.PrinterName = printer;
         if (!doc.PrinterSettings.IsValid)
             throw new InvalidOperationException(printer.Length > 0
@@ -188,6 +189,14 @@ public static class ReceiptService
         doc.PrintPage += (_, e) =>
         {
             var g = e.Graphics!;
+            // Printer thermal 58 mm melaporkan kertas 58 mm, tetapi kepala cetaknya hanya ±48 mm (PrintableArea).
+            // Memakai lebar kertas penuh membuat kolom kanan (harga) terpotong. Jadi pakai area cetak yang
+            // sebenarnya; koordinat Graphics dimulai dari tepi area cetak (bukan tepi kertas).
+            var area = e.PageSettings.PrintableArea;
+            const float pad = 2f;
+            var bounds = area.Width > 20 && area.Height > 20
+                ? new RectangleF(pad, pad, area.Width - 2 * pad, area.Height - 2 * pad)
+                : new RectangleF(e.MarginBounds.Left, e.MarginBounds.Top, e.MarginBounds.Width, e.MarginBounds.Height);
             // Cari ukuran huruf terbesar sehingga satu baris penuh (chars karakter) muat di lebar cetak.
             float size = 9f;
             var fmt = StringFormat.GenericTypographic;
@@ -196,19 +205,19 @@ public static class ReceiptService
             while (true)
             {
                 font = new Font("Consolas", size);
-                if (g.MeasureString(probe, font, 10000, fmt).Width <= e.MarginBounds.Width || size <= 5f) break;
+                if (g.MeasureString(probe, font, 10000, fmt).Width <= bounds.Width || size <= 5f) break;
                 font.Dispose();
                 size -= 0.25f;
             }
 
             float lineH = font.GetHeight(g);
-            float y = e.MarginBounds.Top;
+            float y = bounds.Top;
             using (font)
             {
                 while (index < lines.Count)
                 {
-                    if (y + lineH > e.MarginBounds.Bottom && y > e.MarginBounds.Top) { e.HasMorePages = true; return; }
-                    g.DrawString(lines[index], font, Brushes.Black, e.MarginBounds.Left, y, fmt);
+                    if (y + lineH > bounds.Bottom && y > bounds.Top) { e.HasMorePages = true; return; }
+                    g.DrawString(lines[index], font, Brushes.Black, bounds.Left, y, fmt);
                     y += lineH;
                     index++;
                 }
