@@ -169,11 +169,11 @@ public static class ReceiptService
     /// Kirim nota ke printer (tanpa kotak pilihan printer). Mengembalikan nama printer yang dipakai,
     /// untuk pesan "Nota dikirim ke printer ...". Terkirim ke antrean Windows belum berarti kertas sudah keluar.
     /// </summary>
-    public static string Print(IReadOnlyList<string> lines)
+    public static string Print(IReadOnlyList<string> lines, string? printerName = null)
     {
         var widthMm = WidthMm;
         var chars = CharsPerLine(widthMm);
-        var printer = (SettingsService.Get("printer_name") ?? "").Trim();
+        var printer = (printerName ?? SettingsService.Get("printer_name") ?? "").Trim();
 
         using var doc = new PrintDocument { DocumentName = "Nota" };
         if (printer.Length > 0) doc.PrinterSettings.PrinterName = printer;
@@ -217,6 +217,14 @@ public static class ReceiptService
         };
         doc.Print();
         return doc.PrinterSettings.PrinterName;
+    }
+
+    /// <summary>Printer nota yang sedang dipakai: pilihan di Pengaturan, atau printer default Windows bila kosong.</summary>
+    public static string CurrentPrinter()
+    {
+        var p = (SettingsService.Get("printer_name") ?? "").Trim();
+        if (p.Length > 0) return p;
+        return new PrinterSettings().PrinterName;     // printer default Windows
     }
 
     /// <summary>Pesan setelah nota terkirim ke printer.</summary>

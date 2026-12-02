@@ -15,6 +15,7 @@ public class FrmStruk : ThemedForm
     private readonly Button _btnPrint = new() { Text = "Cetak (Enter)", AutoSize = true, Height = 36 };
     private readonly Button _btnSave = new() { Text = "Simpan teks", AutoSize = true, Height = 36 };
     private readonly Button _btnClose = new() { Text = "Tutup (Esc)", AutoSize = true, Height = 36 };
+    private readonly ComboBox _cmbPrinter = new() { DropDownStyle = ComboBoxStyle.DropDownList };
 
     public FrmStruk(long saleId)
     {
@@ -29,7 +30,23 @@ public class FrmStruk : ThemedForm
 
         var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 50, Padding = new Padding(8, 6, 8, 0) };
         bar.Controls.AddRange(new Control[] { _btnPrint, _btnSave, _btnClose });
+
+        // Pilihan printer: awalnya printer nota dari Pengaturan (atau default Windows). Ganti di sini = dipakai seterusnya.
+        var printerBar = new TableLayoutPanel { Dock = DockStyle.Bottom, Height = 40, ColumnCount = 2, Padding = new Padding(8, 6, 8, 0) };
+        printerBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 64));
+        printerBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        printerBar.Controls.Add(new Label { Text = "Printer:", AutoSize = true, Anchor = AnchorStyles.Left });
+        _cmbPrinter.Dock = DockStyle.Fill;
+        printerBar.Controls.Add(_cmbPrinter);
+        var printers = ReceiptService.InstalledPrinters();
+        _cmbPrinter.Items.AddRange(printers);
+        var current = ReceiptService.CurrentPrinter();
+        var idx = Array.FindIndex(printers, p => string.Equals(p, current, StringComparison.OrdinalIgnoreCase));
+        if (idx >= 0) _cmbPrinter.SelectedIndex = idx;
+        else if (printers.Length > 0) _cmbPrinter.SelectedIndex = 0;
+
         Controls.Add(_txt);
+        Controls.Add(printerBar);
         Controls.Add(bar);
         _txt.BringToFront();
         AcceptButton = _btnPrint;
@@ -47,14 +64,29 @@ public class FrmStruk : ThemedForm
 
     private void PrintNow()
     {
+        if (_cmbPrinter.SelectedItem is not string chosen)
+        {
+            Dialog.Info(this, "Cetak nota", "Belum ada printer terpasang di Windows.", DialogKind.Warning);
+            return;
+        }
+
         string printer;
-        try { printer = ReceiptService.Print(_lines); }
+        try { printer = ReceiptService.Print(_lines, chosen); }
         catch (Exception ex)
         {
             Dialog.Info(this, "Cetak nota", "Gagal mencetak. Transaksi tetap tersimpan.\n\n" + ex.Message, DialogKind.Warning);
             return;
         }
-        Dialog.Info(this, "Cetak nota", ReceiptService.SentMessage(printer), DialogKind.Info);
+
+        // Printer yang dipilih di sini menjadi printer nota seterusnya (juga untuk cetak otomatis).
+        var note = "";
+        if (!string.Equals(chosen, ReceiptService.CurrentPrinter(), StringComparison.OrdinalIgnoreCase)
+            || string.IsNullOrWhiteSpace(SettingsService.Get("printer_name")))
+        {
+            SettingsService.Set("printer_name", chosen);
+            note = $"\n\nPrinter \"{chosen}\" sekarang menjadi printer nota (bisa diubah di Pengaturan).";
+        }
+        Dialog.Info(this, "Cetak nota", ReceiptService.SentMessage(printer) + note, DialogKind.Info);
     }
 
     /// <summary>
