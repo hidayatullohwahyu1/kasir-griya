@@ -26,29 +26,22 @@ public class CartLine
     public long? MaterialProductId { get; set; }
     public long MaterialQty { get; set; }
 
+    // Aturan harga jasa (lihat PricingService.PriceCart)
+    public string BaseName { get; set; } = "";          // nama tanpa rincian harga, mis. "Fotokopi 1 sisi"
+    public string InputMode { get; set; } = InputModes.Qty;
+    public string? PriceGroup { get; set; }
+    public long PackQty { get; set; }
+    public long PackPrice { get; set; }
+    public long Size { get; set; }                      // THICKNESS: tebal dokumen (lembar)
+
     /// <summary>Jumlah dalam satuan terkecil untuk barang.</summary>
     public long BaseQty => Quantity * QtyInBase;
 
-    public void Recalculate(Services.TierMode mode)
-    {
-        if (IsManual)
-        {
-            LineTotal = Quantity * UnitPrice;
-        }
-        else if (OverridePrice.HasValue)
-        {
-            UnitPrice = OverridePrice.Value;
-            LineTotal = Quantity * UnitPrice;
-        }
-        else if (ItemType == "SERVICE")
-        {
-            var r = Services.PricingService.Calculate(Tiers, Quantity, mode);
-            UnitPrice = r.UnitPrice;
-            LineTotal = r.Total;      // total dari PricingService, bukan UnitPrice x Quantity (hindari selisih pembulatan)
-        }
-        else
-        {
-            LineTotal = Quantity * UnitPrice;
-        }
-    }
+    public bool IsTieredService => ItemType == "SERVICE" && !IsManual && Tiers.Count > 0;
+
+    /// <summary>Salinan dangkal (untuk menghitung perkiraan harga tanpa mengubah keranjang).</summary>
+    public CartLine Clone() => (CartLine)MemberwiseClone();
+
+    /// <summary>Hitung ulang satu baris tanpa melihat baris lain. Untuk seluruh keranjang pakai PricingService.PriceCart.</summary>
+    public void Recalculate(Services.TierMode mode) => Services.PricingService.PriceCart(new[] { this }, mode);
 }

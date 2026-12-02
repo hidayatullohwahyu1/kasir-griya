@@ -34,7 +34,7 @@ public class FrmJasa : ThemedForm
     private readonly Button _btnAdd = new() { Text = "+ Tambah (F2)", Size = new Size(130, 36) };
     private readonly Button _btnEdit = new() { Text = "Ubah (Enter)", Size = new Size(120, 36) };
     private readonly Button _btnToggle = new() { Text = "Aktif / Nonaktif", Size = new Size(130, 36) };
-    private readonly Button _btnSeed = new() { Text = "Isi contoh jasa", Size = new Size(130, 36) };
+    private readonly Button _btnSeed = new() { Text = "Pasang tarif Griya Copy", Size = new Size(190, 36) };
     private readonly CheckBox _chkAll = new() { Text = "Tampilkan nonaktif", AutoSize = true, Margin = new Padding(12, 9, 3, 3) };
 
     private readonly ComboBox _cmbMode = new() { DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 10) };
@@ -51,7 +51,7 @@ public class FrmJasa : ThemedForm
 
     public FrmJasa()
     {
-        Text = "Data Jasa & Tarif";
+        Text = "Atur Harga (jasa & tarif)";
         StartPosition = FormStartPosition.CenterParent;
         ClientSize = new Size(1220, 680);
         MinimumSize = new Size(1100, 640);
@@ -73,6 +73,7 @@ public class FrmJasa : ThemedForm
         AddCol("Jasa", "ServiceName", 130);
         AddCol("Varian", "Name", 180, fill: true);
         AddCol("Satuan", "Unit", 80);
+        AddCol("Aturan", "RuleText", 220);
         AddCol("Bahan", "MaterialProductName", 160);
         AddCol("Pakai bahan", "MaterialQty", 110, "N0", true);
         AddCol("Biaya/unit", "UnitCost", 105, "N0", true);
@@ -120,12 +121,7 @@ public class FrmJasa : ThemedForm
         _btnAdd.Click += (_, _) => AddNew();
         _btnEdit.Click += (_, _) => EditSelected();
         _btnToggle.Click += (_, _) => ToggleSelected();
-        _btnSeed.Click += (_, _) =>
-        {
-            var n = ServiceCatalog.SeedSamples();
-            Dialog.Info(this, "Contoh jasa", n == 0 ? "Contoh sudah ada." : $"{n} varian contoh ditambahkan. Harga hanya contoh, ubah sesuai tarif Anda.", DialogKind.Info);
-            Reload();
-        };
+        _btnSeed.Click += (_, _) => InstallGriya();
         _chkAll.CheckedChanged += (_, _) => Reload();
         _grid.SelectionChanged += (_, _) => UpdateSimulation();
         _grid.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) EditSelected(); };
@@ -319,6 +315,17 @@ public class FrmJasa : ThemedForm
             sb.AppendLine($"  {to - from + 1:N0} x {CurrencyHelper.Number(tiers[i].Price)} = {CurrencyHelper.Number((to - from + 1) * tiers[i].Price)}");
         }
         sb.Append($"  Total = {CurrencyHelper.Number(mar.Total)}");
+        if (v.InputMode == InputModes.Thickness)
+        {
+            sb.Append($"\nDI KASIR: tebal {qty:N0} lembar = {CurrencyHelper.Number(PricingService.PriceBySize(tiers, qty))} per buku");
+            if (v.MaxSize > 0 && qty > v.MaxSize) sb.Append($"\n  (lebih dari {v.MaxSize} lembar: pakai Lainnya)");
+        }
+        else if (v.PackQty > 1 || !string.IsNullOrWhiteSpace(v.PriceGroup))
+        {
+            var k = PricingService.PriceLine(tiers, qty, string.IsNullOrWhiteSpace(v.PriceGroup) ? null : qty,
+                v.PackQty, v.PackPrice, marginal ? TierMode.Marginal : TierMode.All);
+            sb.Append($"\nDI KASIR (paket/partai): {CurrencyHelper.Number(k.Total)}" + (k.Detail.Length > 0 ? $"  ({k.Detail})" : ""));
+        }
         _lblBreakdown.Text = sb.ToString();
         int lines = _lblBreakdown.Text.Split('\n').Length;
         _lblBreakdown.Height = lines * 17 + 4;
@@ -342,6 +349,33 @@ public class FrmJasa : ThemedForm
             st.Font = new Font("Segoe UI", 9.5f, on ? FontStyle.Bold : FontStyle.Regular);
         }
         _gridSim.ClearSelection();
+    }
+
+    /// <summary>Pasang daftar harga "Aturan Harga Griya Copy". Varian lain dinonaktifkan (tidak dihapus) setelah konfirmasi.</summary>
+    private void InstallGriya()
+    {
+        var others = ServiceCatalog.ListNonGriyaActive();
+        var msg = "Pasang tarif sesuai \"Aturan Harga Griya Copy\" (berlaku 2 Desember 2026):\n" +
+                  "fotokopi 1 & 2 sisi, print hitam putih & warna, jilid lakban & spiral, laminating.\n\n" +
+                  "Varian dengan nama yang sama diperbarui; bahan yang sudah ditautkan tetap. Aturan tarif diset ALL.";
+        if (others.Count > 0)
+            msg += $"\n\n{others.Count} varian lain akan DINONAKTIFKAN (tidak dihapus, nota lama tetap aman):\n" +
+                   string.Join("\n", others.Take(8).Select(v => "  • " + v.FullName)) + (others.Count > 8 ? "\n  • ..." : "");
+        if (!Dialog.Confirm(this, "Pasang tarif Griya Copy", msg, "Pasang", "Batal", DialogKind.Question)) return;
+
+        try
+        {
+            var (installed, off) = ServiceCatalog.InstallGriyaTariff();
+            _cmbMode.SelectedIndex = 0;
+            Dialog.Info(this, "Tarif Griya Copy",
+                $"{installed} varian terpasang" + (off > 0 ? $", {off} varian lain dinonaktifkan." : ".") +
+                "\n\nBuka ulang layar Kasir agar tombol baru tampil.", DialogKind.Info);
+        }
+        catch (Exception ex)
+        {
+            Dialog.Info(this, "Tarif Griya Copy", "Gagal memasang tarif. Tidak ada data yang berubah.\n\n" + ex.Message, DialogKind.Error);
+        }
+        Reload();
     }
 
     private void AddNew()

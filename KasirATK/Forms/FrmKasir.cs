@@ -8,9 +8,10 @@ namespace KasirATK.Forms;
 
 /// <summary>
 /// Layar kasir. F2 cari barang | F3 pilih jasa | F4 pelanggan | F5 ganti satuan | F6 ubah harga (Pemilik) |
-/// F7 ubah jumlah | F8 diskon | F9 bayar | F10 item manual (Pemilik) | Del hapus baris | Esc batal.
+/// F7 ubah jumlah | F8 diskon | F9 bayar | F10 Lainnya (nama, harga, jumlah) | Del hapus baris | Esc batal.
 /// Mode pesanan: FrmKasir(order) = pengambilan pesanan; DP yang sudah masuk dipotong dari tagihan.
-/// Alur fotokopi: klik tombol cepat -> ketik jumlah -> Enter -> F9 -> ketik uang -> Enter.
+/// Alur fotokopi: klik tombol cepat -> ketik halaman -> Enter -> rangkap -> Enter -> F9 -> ketik uang -> Enter.
+/// Harga jasa dihitung ulang untuk seluruh keranjang (PricingService.PriceCart): paket, harga partai per nota, jilid menurut tebal.
 /// </summary>
 public class FrmKasir : ThemedForm
 {
@@ -30,7 +31,7 @@ public class FrmKasir : ThemedForm
         Dock = DockStyle.Fill, Font = new Font(Theme.FontName, 14), BorderStyle = BorderStyle.None, BackColor = Theme.Card, ForeColor = Theme.Text,
         PlaceholderText = "Ketik nama / kode / barcode lalu Enter", Tag = "ui"
     };
-    private readonly FlowLayoutPanel _quick = new() { Dock = DockStyle.Top, Height = 96, AutoScroll = true, Padding = new Padding(0), BackColor = Theme.Bg, Tag = "ui" };
+    private readonly FlowLayoutPanel _quick = new() { Dock = DockStyle.Top, Height = 60, AutoScroll = true, WrapContents = true, Padding = new Padding(0), BackColor = Theme.Bg, Tag = "ui" };
     private readonly Label _lblEmpty = new()
     {
         Dock = DockStyle.Fill, BackColor = Color.Transparent, ForeColor = Theme.TextMuted, TextAlign = ContentAlignment.MiddleCenter,
@@ -173,7 +174,7 @@ public class FrmKasir : ThemedForm
         flow.Controls.Add(_lblKeys = new Label
         {
             AutoSize = false, Width = 340, Height = 84, ForeColor = Theme.TextMuted, Font = Theme.Small, UseMnemonic = false, Tag = "ui",
-            Text = "F2 cari  •  F3 pilih jasa  •  F4 pelanggan\nF5 satuan  •  F6 ubah harga (Pemilik)\nF7 / klik sel kuning = ubah jumlah\nF8 diskon  •  F9 bayar  •  F10 item manual (Pemilik)\nF11 cetak nota  •  Del hapus baris  •  Esc kosongkan / tutup"
+            Text = "F2 cari  •  F3 pilih jasa  •  F4 pelanggan\nF5 satuan  •  F6 ubah harga (Pemilik)\nF7 / klik sel kuning = ubah jumlah\nF8 diskon  •  F9 bayar  •  F10 Lainnya\nF11 cetak nota  •  Del hapus baris  •  Esc kosongkan / tutup"
         });
         card.Controls.Add(flow);
         // Layar pendek (1366x768, mode pesanan, skala 125%): daftar tombol pintas disembunyikan bila tidak muat,
@@ -352,24 +353,31 @@ public class FrmKasir : ThemedForm
         _txtSearch.Focus();
     }
 
+    /// <summary>
+    /// "Lainnya": barang ATK, materai, atau jasa di luar daftar. Semua pengguna boleh (sesuai Aturan Harga Griya Copy);
+    /// nama, harga, dan kasir tercatat di nota.
+    /// </summary>
     private void AddManualItem()
     {
-        if (!_isOwner) { SetHint("Hanya Pemilik yang boleh menambah item manual."); return; }
-        var name = InputBox.Show(this, "Item manual", "Nama pekerjaan / barang (mis. Cetak undangan 100 lembar):");
-        if (string.IsNullOrWhiteSpace(name)) return;
-        var priceText = InputBox.Show(this, "Item manual", "Harga (Rp) per satuan:");
-        if (priceText == null) return;
+        var name = InputBox.Show(this, "Lainnya", "Nama barang / jasa (mis. Materai 10.000, Jilid tebal 200 lembar):");
+        if (string.IsNullOrWhiteSpace(name)) { _txtSearch.Focus(); return; }
+        var priceText = InputBox.Show(this, "Lainnya", "Harga satuan (Rp):");
+        if (priceText == null) { _txtSearch.Focus(); return; }
         if (!CurrencyHelper.TryParse(priceText, out var price) || price <= 0) { SetHint("Harga harus angka lebih dari 0."); return; }
+        var qtyText = InputBox.Show(this, "Lainnya", "Jumlah:", "1");
+        if (qtyText == null) { _txtSearch.Focus(); return; }
+        if (!CurrencyHelper.TryParse(qtyText, out var qty) || qty <= 0) { SetHint("Jumlah harus angka lebih dari 0."); return; }
 
         var line = new CartLine
         {
-            ItemType = "SERVICE", IsManual = true, ItemName = name.Trim(), UnitName = "pekerjaan",
-            Quantity = 1, UnitPrice = price, LineTotal = price
+            ItemType = "SERVICE", IsManual = true, ItemName = name.Trim(), UnitName = "pcs",
+            Quantity = qty, UnitPrice = price, LineTotal = price * qty
         };
         _lines.Add(line);
         ClearChange();
         UpdateTotals();
         SelectLast();
+        _txtSearch.Focus();
     }
 
     // ------------------------------------------------------------------ tombol cepat
@@ -381,23 +389,44 @@ public class FrmKasir : ThemedForm
         {
             var tiers = ServiceCatalog.GetTiers(v.Id);
             var price = tiers.Count > 0 ? CurrencyHelper.Format(tiers.OrderBy(t => t.MinQty).First().Price) : "-";
-            var btn = new Button
-            {
-                Text = $"{v.ServiceName}\n{v.Name}\n{price}", Width = 168, Height = 82, TabStop = false,
-                Font = Theme.Body, Margin = new Padding(0, 0, 10, 0)
-            };
-            UiKit.StyleButton(btn, BtnKind.Secondary);
-            btn.FlatAppearance.MouseOverBackColor = Theme.AccentSoft;
-            btn.FlatAppearance.BorderColor = Theme.Border;
-            btn.Click += (_, _) => AddService(v);
-            _quick.Controls.Add(btn);
+            if (v.InputMode == InputModes.Thickness) price = "mulai " + price;
+            AddQuickButton($"{v.ServiceName} {v.Name}\n{price}", () => AddService(v));
         }
-        if (_quick.Controls.Count == 0)
-            _quick.Controls.Add(new Label
-            {
-                Text = "Belum ada tombol cepat. Di menu Jasa & Tarif, centang \"Tampil sebagai tombol cepat\" pada varian jasa (atau klik Isi contoh jasa).",
-                AutoSize = true, ForeColor = Theme.TextMuted
-            });
+        AddQuickButton("Lainnya  (F10)\nnama, harga, jumlah", AddManualItem);
+        _quick.Resize += (_, _) => FitQuick();
+        FitQuick();
+    }
+
+    private void AddQuickButton(string text, Action onClick)
+    {
+        var btn = new Button
+        {
+            Width = 150, Height = 54, TabStop = false, Font = Theme.Small,
+            Margin = new Padding(0, 0, 8, 6), UseMnemonic = false
+        };
+        // Baris 1 = nama (dipendekkan dengan "…" bila tidak muat), baris 2 = harga: harga selalu terlihat.
+        var parts = text.Split('\n', 2);
+        var name = parts[0];
+        while (name.Length > 4 && TextRenderer.MeasureText(name, btn.Font).Width > btn.Width - 12)
+            name = name[..^2].TrimEnd() + "…";
+        btn.Text = parts.Length > 1 ? name + "\n" + parts[1] : name;
+        new ToolTip().SetToolTip(btn, parts[0]);
+        UiKit.StyleButton(btn, BtnKind.Secondary);
+        btn.FlatAppearance.MouseOverBackColor = Theme.AccentSoft;
+        btn.FlatAppearance.BorderColor = Theme.Border;
+        btn.Click += (_, _) => onClick();
+        _quick.Controls.Add(btn);
+    }
+
+    /// <summary>Tinggi panel tombol mengikuti jumlah baris tombol (maks 3 baris; sisanya digulung).</summary>
+    private void FitQuick()
+    {
+        if (_quick.Controls.Count == 0 || _quick.ClientSize.Width <= 0) return;
+        var first = _quick.Controls[0];
+        int perRow = Math.Max(1, (_quick.ClientSize.Width - 4) / (first.Width + first.Margin.Horizontal));
+        int rows = (int)Math.Ceiling(_quick.Controls.Count / (double)perRow);
+        int h = Math.Min(rows, 3) * (first.Height + first.Margin.Vertical);
+        if (_quick.Height != h) _quick.Height = h;
     }
 
     // ------------------------------------------------------------------ tambah item
@@ -459,29 +488,141 @@ public class FrmKasir : ThemedForm
 
     private void AddService(ServiceVariant v)
     {
-        var existing = _lines.FirstOrDefault(l => l.VariantId == v.Id);
+        var tiers = ServiceCatalog.GetTiers(v.Id);
+        if (tiers.Count == 0) { SetHint($"{v.FullName} belum punya tarif."); return; }
+
+        switch (v.InputMode)
+        {
+            case InputModes.Pages: AddByPages(v, tiers); return;
+            case InputModes.Thickness: AddByThickness(v, tiers); return;
+        }
+
+        // Jumlah langsung: baris yang sudah ada -> ubah jumlahnya; baris baru -> jumlah 1 lalu langsung bisa diketik.
+        var existing = _lines.FirstOrDefault(l => l.VariantId == v.Id && l.OverridePrice == null);
         if (existing != null) { BeginQtyEdit(existing); return; }
 
-        var tiers = ServiceCatalog.GetTiers(v.Id);
-        if (tiers.Count == 0) { SetHint($"{v.Name} belum punya tarif."); return; }
-
-        var line = new CartLine
-        {
-            ItemType = "SERVICE", VariantId = v.Id, ItemName = $"{v.ServiceName} {v.Name}", UnitName = v.Unit,
-            Quantity = 1, UnitCost = v.UnitCost, Tiers = tiers,
-            MaterialProductId = v.MaterialProductId, MaterialQty = v.MaterialQty
-        };
-        line.Recalculate(_mode);
+        var line = NewServiceLine(v, tiers, 1, 0);
         _lines.Add(line);
         ClearChange();
         UpdateTotals();
         BeginQtyEdit(line);
     }
 
+    private static CartLine NewServiceLine(ServiceVariant v, List<PriceTier> tiers, long qty, long size) => new()
+    {
+        ItemType = "SERVICE", VariantId = v.Id, BaseName = v.FullName, ItemName = v.FullName, UnitName = v.Unit,
+        Quantity = qty, UnitCost = v.UnitCost, Tiers = tiers,
+        MaterialProductId = v.MaterialProductId, MaterialQty = v.MaterialQty,
+        InputMode = v.InputMode, PriceGroup = v.PriceGroup, PackQty = v.PackQty, PackPrice = v.PackPrice, Size = size
+    };
+
+    /// <summary>Tambah jumlah ke baris varian yang sama (dan tebal yang sama untuk jilid), atau buat baris baru.</summary>
+    private static int MergeOrAdd(IList<CartLine> lines, ServiceVariant v, List<PriceTier> tiers, long qty, long size)
+    {
+        for (int i = 0; i < lines.Count; i++)
+        {
+            var l = lines[i];
+            if (l.VariantId == v.Id && l.OverridePrice == null && !l.IsManual && l.Size == size)
+            {
+                l.Quantity += qty;
+                return i;
+            }
+        }
+        lines.Add(NewServiceLine(v, tiers, qty, size));
+        return lines.Count - 1;
+    }
+
+    /// <summary>Tambahan total nota bila 'apply' dijalankan, dihitung pada salinan keranjang (harga partai ikut diperhitungkan).</summary>
+    private long PreviewDelta(Action<List<CartLine>> apply)
+    {
+        var copy = _lines.Select(l => l.Clone()).ToList();
+        PricingService.PriceCart(copy, _mode);
+        long before = copy.Sum(l => l.LineTotal);
+        apply(copy);
+        PricingService.PriceCart(copy, _mode);
+        return copy.Sum(l => l.LineTotal) - before;
+    }
+
+    private void ApplyToCart(Action<List<CartLine>> apply)
+    {
+        // Terapkan pada daftar biasa dulu, lalu salin ke BindingList agar tabel tersegarkan baris per baris.
+        var list = _lines.ToList();
+        int before = list.Count;
+        apply(list);
+        for (int i = 0; i < before; i++) _lines.ResetItem(i);
+        for (int i = before; i < list.Count; i++) _lines.Add(list[i]);
+        ClearChange();
+        UpdateTotals();
+        SelectLast();
+        _txtSearch.Focus();
+    }
+
+    /// <summary>Fotokopi / print: kasir mengisi halaman dan rangkap; lembar (dan sisa halaman ganjil 2 sisi) dihitung otomatis.</summary>
+    private void AddByPages(ServiceVariant v, List<PriceTier> tiers)
+    {
+        ServiceVariant? odd = null;
+        List<PriceTier>? oddTiers = null;
+        if (v.IsDuplex)
+        {
+            odd = ServiceCatalog.GetVariant(v.OddVariantId!.Value);
+            oddTiers = odd == null ? null : ServiceCatalog.GetTiers(odd.Id);
+            if (odd == null || oddTiers!.Count == 0) { SetHint($"Varian halaman ganjil untuk {v.FullName} belum diatur (menu Atur Harga)."); return; }
+        }
+
+        void Apply(List<CartLine> lines, long pages, long copies)
+        {
+            var (duplex, single) = PricingService.SplitPages(pages, copies, odd != null);
+            if (duplex > 0) MergeOrAdd(lines, v, tiers, duplex, 0);
+            if (single > 0) MergeOrAdd(lines, odd ?? v, odd != null ? oddTiers! : tiers, single, 0);
+        }
+
+        string Describe(long pages, long copies)
+        {
+            var (duplex, single) = PricingService.SplitPages(pages, copies, odd != null);
+            var sheets = odd == null
+                ? $"= {single:N0} lembar"
+                : single == 0 ? $"= {duplex:N0} lembar bolak-balik"
+                : duplex == 0 ? $"= {single:N0} lembar 1 sisi"
+                : $"= {duplex:N0} lembar bolak-balik + {single:N0} lembar 1 sisi (halaman ganjil)";
+            return $"{pages:N0} halaman × {copies:N0} rangkap\n{sheets}";
+        }
+
+        using var dlg = new FrmJumlahJasa(v.FullName, "Jumlah halaman", "Rangkap", 1, (p, c) =>
+        {
+            long delta = PreviewDelta(lines => Apply(lines, p, c));
+            return (true, Describe(p, c) + $"\nTambah ke nota: {CurrencyHelper.Format(delta)}");
+        });
+        if (dlg.ShowDialog(this) != DialogResult.OK) { _txtSearch.Focus(); return; }
+
+        ApplyToCart(lines => Apply(lines, dlg.Value1, dlg.Value2));
+        SetHint($"{v.FullName}: {Describe(dlg.Value1, dlg.Value2).Replace("\n", " ")}");
+    }
+
+    /// <summary>Jilid: harga per buku dipilih dari tebal dokumen. Lebih tebal dari batas -> pakai Lainnya.</summary>
+    private void AddByThickness(ServiceVariant v, List<PriceTier> tiers)
+    {
+        string? TooThick(long size) => v.MaxSize > 0 && size > v.MaxSize
+            ? $"Lebih dari {v.MaxSize} lembar: harga disepakati dulu dengan pembeli, lalu masukkan lewat Lainnya (F10)."
+            : null;
+
+        using var dlg = new FrmJumlahJasa(v.FullName, "Tebal dokumen (lembar)", "Jumlah buku", 1, (size, books) =>
+        {
+            var err = TooThick(size);
+            if (err != null) return (false, err);
+            var price = PricingService.PriceBySize(tiers, size);
+            return (true, $"{size:N0} lembar: {CurrencyHelper.Format(price)} per buku\n" +
+                          $"{books:N0} buku = {CurrencyHelper.Format(price * books)}");
+        });
+        if (dlg.ShowDialog(this) != DialogResult.OK) { _txtSearch.Focus(); return; }
+
+        ApplyToCart(lines => MergeOrAdd(lines, v, tiers, dlg.Value2, dlg.Value1));
+        SetHint($"{v.FullName} {dlg.Value1} lembar × {dlg.Value2} buku");
+    }
+
     private void PickService()
     {
         var variants = ServiceCatalog.ListVariants(false);
-        if (variants.Count == 0) { SetHint("Belum ada jasa. Isi di menu Jasa & Tarif."); return; }
+        if (variants.Count == 0) { SetHint("Belum ada jasa. Isi di menu Atur Harga."); return; }
         using var dlg = new FrmPilihItem("Pilih jasa",
             variants.Select(v => ($"{v.ServiceName}  -  {v.Name}  ({v.Unit})", (object)v)));
         if (dlg.ShowDialog(this) == DialogResult.OK && dlg.SelectedTag is ServiceVariant sv) AddService(sv);
@@ -611,6 +752,8 @@ public class FrmKasir : ThemedForm
 
     private void UpdateTotals()
     {
+        // Harga jasa bergantung pada baris lain (harga partai per nota): hitung ulang seluruh keranjang.
+        foreach (var i in PricingService.PriceCart(_lines, _mode)) _lines.ResetItem(i);
         var subtotal = _lines.Sum(l => l.LineTotal);
         if (_discount > subtotal) _discount = subtotal;
         _lblSubtotal.Text = CurrencyHelper.Format(subtotal);

@@ -42,6 +42,25 @@ CREATE INDEX IF NOT EXISTS ix_sales_open ON sales(sale_date)
   WHERE status = 'SELESAI' AND payment_status <> 'LUNAS';
 ";
 
+    /// <summary>
+    /// Versi 5: aturan harga jasa (Aturan Harga Griya Copy). Hanya menambah kolom; varian lama tetap berperilaku sama
+    /// (input_mode QTY, tanpa kelompok, tanpa paket).
+    ///   input_mode     QTY = jumlah langsung | PAGES = halaman x rangkap | THICKNESS = tebal dokumen + jumlah buku
+    ///   price_group    tingkat tarif dipilih dari total jumlah semua baris satu nota dengan kelompok yang sama
+    ///   pack_qty/price paket (mis. 3 lembar = Rp1.000), hanya selama tingkat tarif pertama
+    ///   odd_variant_id 2 sisi: halaman ganjil terakhir dihitung sebagai varian ini (1 sisi)
+    ///   max_size       THICKNESS: tebal maksimal (lembar)
+    /// </summary>
+    public const string Migration5 = @"
+ALTER TABLE service_variants ADD COLUMN input_mode TEXT NOT NULL DEFAULT 'QTY';
+ALTER TABLE service_variants ADD COLUMN price_group TEXT;
+ALTER TABLE service_variants ADD COLUMN pack_qty INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE service_variants ADD COLUMN pack_price INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE service_variants ADD COLUMN odd_variant_id INTEGER REFERENCES service_variants(id);
+ALTER TABLE service_variants ADD COLUMN max_size INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE service_variants ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;
+";
+
     // Resource = nama berkas Embedded Resource, atau null bila SQL ada di kolom Sql.
     private static readonly (int Version, string? Resource, string? Sql)[] Migrations =
     {
@@ -49,6 +68,7 @@ CREATE INDEX IF NOT EXISTS ix_sales_open ON sales(sale_date)
         (2, null, Migration2),
         (3, null, Migration3),
         (4, null, Migration4),
+        (5, null, Migration5),
     };
 
     public static int LatestVersion => Migrations.Max(m => m.Version);

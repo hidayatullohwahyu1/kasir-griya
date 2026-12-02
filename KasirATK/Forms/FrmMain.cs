@@ -138,7 +138,7 @@ public class FrmMain : ThemedForm
         Item(Theme.Icons.History, "Riwayat", () => Open(new FrmRiwayat()));
         Section("STOK & BARANG");
         Item(Theme.Icons.Product, "Barang", () => Open(new FrmBarang()));
-        Item(Theme.Icons.Service, "Jasa & Tarif", () => Open(new FrmJasa()));
+        Item(Theme.Icons.Service, "Atur Harga", () => Open(new FrmJasa()));
         Item(Theme.Icons.Purchase, "Pembelian", () => Open(new FrmPembelian()), _isOwner);
         Item(Theme.Icons.Opname, "Opname", () => Open(new FrmOpname()), _isOwner);
         Item(Theme.Icons.StockCard, "Kartu stok", () => Open(new FrmKartuStok()));
