@@ -16,6 +16,7 @@ public class FrmStruk : ThemedForm
     private readonly Button _btnSave = new() { Text = "Simpan teks", AutoSize = true, Height = 36 };
     private readonly Button _btnClose = new() { Text = "Tutup (Esc)", AutoSize = true, Height = 36 };
     private readonly ComboBox _cmbPrinter = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly bool _locked;
 
     public FrmStruk(long saleId)
     {
@@ -35,15 +36,30 @@ public class FrmStruk : ThemedForm
         var printerBar = new TableLayoutPanel { Dock = DockStyle.Bottom, Height = 40, ColumnCount = 2, Padding = new Padding(8, 6, 8, 0) };
         printerBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 64));
         printerBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        _locked = ReceiptService.IsPrinterLocked;
         printerBar.Controls.Add(new Label { Text = "Printer:", AutoSize = true, Anchor = AnchorStyles.Left });
         _cmbPrinter.Dock = DockStyle.Fill;
         printerBar.Controls.Add(_cmbPrinter);
-        var printers = ReceiptService.InstalledPrinters();
-        _cmbPrinter.Items.AddRange(printers);
         var current = ReceiptService.CurrentPrinter();
-        var idx = Array.FindIndex(printers, p => string.Equals(p, current, StringComparison.OrdinalIgnoreCase));
-        if (idx >= 0) _cmbPrinter.SelectedIndex = idx;
-        else if (printers.Length > 0) _cmbPrinter.SelectedIndex = 0;
+        if (_locked)
+        {
+            // Terkunci: hanya printer nota dari Pengaturan (diganti oleh pemilik di Pengaturan).
+            _cmbPrinter.Items.Add(current);
+            _cmbPrinter.SelectedIndex = 0;
+            _cmbPrinter.Enabled = false;
+            var tip = new ToolTip();
+            tip.SetToolTip(printerBar, "Printer nota dikunci. Pemilik bisa menggantinya di Pengaturan > Struk.");
+            printerBar.Controls[0].Text = "Printer (dikunci):";
+            printerBar.ColumnStyles[0].Width = 120;
+        }
+        else
+        {
+            var printers = ReceiptService.InstalledPrinters();
+            _cmbPrinter.Items.AddRange(printers);
+            var idx = Array.FindIndex(printers, p => string.Equals(p, current, StringComparison.OrdinalIgnoreCase));
+            if (idx >= 0) _cmbPrinter.SelectedIndex = idx;
+            else if (printers.Length > 0) _cmbPrinter.SelectedIndex = 0;
+        }
 
         Controls.Add(_txt);
         Controls.Add(printerBar);
@@ -80,7 +96,7 @@ public class FrmStruk : ThemedForm
 
         // Printer yang dipilih di sini menjadi printer nota seterusnya (juga untuk cetak otomatis).
         var note = "";
-        if (!string.Equals(chosen, ReceiptService.CurrentPrinter(), StringComparison.OrdinalIgnoreCase)
+        if (!_locked && !string.Equals(chosen, ReceiptService.CurrentPrinter(), StringComparison.OrdinalIgnoreCase)
             || string.IsNullOrWhiteSpace(SettingsService.Get("printer_name")))
         {
             SettingsService.Set("printer_name", chosen);

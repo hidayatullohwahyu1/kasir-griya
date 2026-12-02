@@ -17,6 +17,7 @@ public class FrmPengaturan : ThemedForm
     // Struk
     private readonly ComboBox _cmbWidth = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
     private readonly ComboBox _cmbPrinter = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360 };
+    private readonly CheckBox _chkLock = new() { Text = "Kunci printer nota (layar nota tidak bisa mengganti printer)", AutoSize = true };
     private readonly CheckBox _chkAuto = new() { Text = "Cetak nota otomatis setelah transaksi tersimpan", AutoSize = true };
     private readonly Button _btnTest = new() { Text = "Tes cetak", AutoSize = true };
     // Stok
@@ -115,7 +116,8 @@ public class FrmPengaturan : ThemedForm
         L("Awalan nomor nota (huruf/angka, mis. INV). Berlaku untuk nota BARU."), _txtPrefix);
 
     private Panel TabStruk() => Page("Struk",
-        L("Lebar kertas"), _cmbWidth, L("Printer"), _cmbPrinter, new Label { Height = 8 }, _chkAuto,
+        L("Lebar kertas"), _cmbWidth, L("Printer nota (pilih printer thermal, mis. POS-58)"), _cmbPrinter, _chkLock,
+        new Label { Height = 4 }, _chkAuto,
         new Label { Height = 8 }, _btnTest,
         new Label { AutoSize = true, ForeColor = Theme.TextMuted, Margin = new Padding(3, 12, 3, 0), MaximumSize = new Size(480, 0),
             Text = "Pasang driver printer thermal dari Windows lebih dulu. Cetak gagal tidak pernah membatalkan transaksi." });
@@ -146,7 +148,10 @@ public class FrmPengaturan : ThemedForm
         _chkAuto.Checked = SettingsService.Get("auto_print_receipt") == "1";
         var printer = SettingsService.Get("printer_name") ?? "";
         var idx = printer.Length == 0 ? 0 : _cmbPrinter.Items.IndexOf(printer);
+        // Printer tersimpan tetapi sedang tidak terpasang (kabel/driver): tetap tampil agar tidak terhapus saat Simpan.
+        if (idx < 0 && printer.Length > 0) idx = _cmbPrinter.Items.Add(printer);
         _cmbPrinter.SelectedIndex = idx < 0 ? 0 : idx;
+        _chkLock.Checked = SettingsService.Get("printer_locked") == "1";
         _chkNegative.Checked = SettingsService.Get("allow_negative_stock") == "1";
         _txtDir2.Text = SettingsService.Get("backup_dir2") ?? "";
         RefreshBackupInfo();
@@ -182,6 +187,11 @@ public class FrmPengaturan : ThemedForm
             return false;
         }
         if (_txtName.Text.Trim().Length == 0) { Dialog.Info(this, "Pengaturan", "Nama toko wajib diisi.", DialogKind.Info); return false; }
+        if (_chkLock.Checked && _cmbPrinter.SelectedIndex <= 0)
+        {
+            Dialog.Info(this, "Pengaturan", "Untuk mengunci printer nota, pilih printernya dulu (mis. POS-58), bukan \"Printer default Windows\".", DialogKind.Info);
+            return false;
+        }
 
         SettingsService.Set("store_name", _txtName.Text.Trim());
         SettingsService.Set("store_address", _txtAddress.Text.Trim());
@@ -191,6 +201,7 @@ public class FrmPengaturan : ThemedForm
         SettingsService.Set("receipt_width_mm", _cmbWidth.SelectedIndex == 1 ? "80" : "58");
         SettingsService.Set("auto_print_receipt", _chkAuto.Checked ? "1" : "0");
         SettingsService.Set("printer_name", _cmbPrinter.SelectedIndex <= 0 ? "" : _cmbPrinter.SelectedItem!.ToString()!);
+        SettingsService.Set("printer_locked", _chkLock.Checked ? "1" : "0");
         SettingsService.Set("allow_negative_stock", _chkNegative.Checked ? "1" : "0");
         SettingsService.Set("backup_dir2", _txtDir2.Text.Trim());
         RefreshBackupInfo();

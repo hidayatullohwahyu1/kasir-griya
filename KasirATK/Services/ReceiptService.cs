@@ -173,7 +173,7 @@ public static class ReceiptService
     {
         var widthMm = WidthMm;
         var chars = CharsPerLine(widthMm);
-        var printer = (printerName ?? SettingsService.Get("printer_name") ?? "").Trim();
+        var printer = (printerName ?? CurrentPrinter()).Trim();
 
         using var doc = new PrintDocument { DocumentName = "Nota" };
         if (printer.Length > 0) doc.PrinterSettings.PrinterName = printer;
@@ -219,13 +219,21 @@ public static class ReceiptService
         return doc.PrinterSettings.PrinterName;
     }
 
-    /// <summary>Printer nota yang sedang dipakai: pilihan di Pengaturan, atau printer default Windows bila kosong.</summary>
+    /// <summary>
+    /// Printer nota yang sedang dipakai: pilihan di Pengaturan. Bila kosong: printer thermal (nama memuat "POS")
+    /// bila ada, baru printer default Windows. Jadi nota tidak ikut ke printer kantor hanya karena default Windows berubah.
+    /// </summary>
     public static string CurrentPrinter()
     {
         var p = (SettingsService.Get("printer_name") ?? "").Trim();
         if (p.Length > 0) return p;
-        return new PrinterSettings().PrinterName;     // printer default Windows
+        var thermal = InstalledPrinters().FirstOrDefault(x => x.Contains("POS", StringComparison.OrdinalIgnoreCase));
+        return thermal ?? new PrinterSettings().PrinterName;     // printer default Windows
     }
+
+    /// <summary>Printer nota dikunci di Pengaturan: layar nota tidak bisa mengganti printer.</summary>
+    public static bool IsPrinterLocked =>
+        SettingsService.Get("printer_locked") == "1" && (SettingsService.Get("printer_name") ?? "").Trim().Length > 0;
 
     /// <summary>Pesan setelah nota terkirim ke printer.</summary>
     public static string SentMessage(string printer) =>
