@@ -385,27 +385,90 @@ public class FrmKasir : ThemedForm
 
     // ------------------------------------------------------------------ tombol cepat
 
+    /// <summary>
+    /// Kelompok tombol cepat: nama kelompok + keterangan singkat, dan nama tombol di dalam kelompok.
+    /// Print dipecah menjadi "Print hitam putih" dan "Print warna" agar tidak tertukar.
+    /// </summary>
+    private static (string Group, string Hint, string Label) QuickGroup(ServiceVariant v)
+    {
+        var service = v.ServiceName.Trim();
+        var name = v.Name.Trim();
+        static string Cap(string s) => s.Length == 0 ? s : char.ToUpper(s[0]) + s[1..];
+        static string Rest(string s, string prefix) => Cap(s[prefix.Length..].Trim());
+
+        if (service.Equals("Print", StringComparison.OrdinalIgnoreCase))
+        {
+            if (name.StartsWith("Hitam putih", StringComparison.OrdinalIgnoreCase))
+                return ("PRINT HITAM PUTIH", "A4 / F4 · dari file", Bolak(Rest(name, "Hitam putih")));
+            if (name.StartsWith("Warna", StringComparison.OrdinalIgnoreCase))
+                return ("PRINT WARNA", "A4 / F4 · menurut banyaknya warna", Rest(name, "Warna"));
+        }
+        var hint = service.ToUpperInvariant() switch
+        {
+            "FOTOKOPI" => "A4 / F4 · hitam putih",
+            "JILID" => "A4 / F4 · harga menurut tebal",
+            "LAMINATING" => "per lembar",
+            _ => ""
+        };
+        return (service.ToUpperInvariant(), hint, Bolak(Cap(name)));
+
+        static string Bolak(string s) => s.Equals("2 sisi", StringComparison.OrdinalIgnoreCase) ? "2 sisi (bolak-balik)" : s;
+    }
+
     private void LoadQuickButtons()
     {
+        _quick.SuspendLayout();
         _quick.Controls.Clear();
+        var groups = new List<(string Group, string Hint, List<Button> Buttons)>();
         foreach (var v in ServiceCatalog.ListVariants(false).Where(x => x.IsQuick))
         {
             var tiers = ServiceCatalog.GetTiers(v.Id);
             var price = tiers.Count > 0 ? CurrencyHelper.Format(tiers.OrderBy(t => t.MinQty).First().Price) : "-";
             if (v.InputMode == InputModes.Thickness) price = "mulai " + price;
-            AddQuickButton($"{v.ServiceName} {v.Name}\n{price}", () => AddService(v));
+            var (group, hint, label) = QuickGroup(v);
+            var g = groups.FindIndex(x => x.Group == group);
+            if (g < 0) { groups.Add((group, hint, new List<Button>())); g = groups.Count - 1; }
+            groups[g].Buttons.Add(MakeQuickButton($"{label}\n{price}", $"{v.ServiceName} {v.Name}", () => AddService(v)));
         }
-        AddQuickButton("Lainnya  (F10)\nnama, harga, jumlah", AddManualItem);
+        groups.Add(("LAINNYA", "barang / jasa lain", new List<Button>
+        {
+            MakeQuickButton("Isi bebas  (F10)\nnama, harga, jumlah", "Jasa atau barang lain: ketik nama, harga, jumlah", AddManualItem),
+            MakeQuickButton("Semua jasa  (F3)\npilih dari daftar", "Pilih jasa dari daftar lengkap", PickService),
+        }));
+
+        foreach (var (group, hint, buttons) in groups)
+        {
+            // Satu kotak per layanan: judul (tebal) + keterangan kecil, lalu tombol-tombolnya sejajar.
+            var box = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                BackColor = Theme.Card, Padding = new Padding(8, 6, 2, 2), Margin = new Padding(0, 0, 10, 8), Tag = "ui"
+            };
+            var title = new Label { AutoSize = true, UseMnemonic = false, Margin = new Padding(1, 0, 3, 4), Tag = "ui", BackColor = Theme.Card };
+            title.Text = group;
+            title.Font = Theme.SmallBold;
+            title.ForeColor = Theme.AccentDark;
+            var caption = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), BackColor = Theme.Card, Tag = "ui" };
+            caption.Controls.Add(title);
+            if (hint.Length > 0)
+                caption.Controls.Add(new Label { Text = hint, AutoSize = true, UseMnemonic = false, Font = Theme.Small, ForeColor = Theme.TextMuted, Margin = new Padding(0, 0, 3, 4), Tag = "ui", BackColor = Theme.Card });
+            var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), BackColor = Theme.Card, Tag = "ui" };
+            row.Controls.AddRange(buttons.ToArray());
+            box.Controls.Add(caption);
+            box.Controls.Add(row);
+            _quick.Controls.Add(box);
+        }
+        _quick.ResumeLayout();
         _quick.Resize += (_, _) => FitQuick();
         FitQuick();
     }
 
-    private void AddQuickButton(string text, Action onClick)
+    private Button MakeQuickButton(string text, string tooltip, Action onClick)
     {
         var btn = new Button
         {
-            Width = 150, Height = 54, TabStop = false, Font = Theme.Small,
-            Margin = new Padding(0, 0, 8, 6), UseMnemonic = false
+            Width = 136, Height = 50, TabStop = false, Font = Theme.Small,
+            Margin = new Padding(0, 0, 6, 6), UseMnemonic = false
         };
         // Baris 1 = nama (dipendekkan dengan "…" bila tidak muat), baris 2 = harga: harga selalu terlihat.
         var parts = text.Split('\n', 2);
@@ -413,23 +476,34 @@ public class FrmKasir : ThemedForm
         while (name.Length > 4 && TextRenderer.MeasureText(name, btn.Font).Width > btn.Width - 12)
             name = name[..^2].TrimEnd() + "…";
         btn.Text = parts.Length > 1 ? name + "\n" + parts[1] : name;
-        new ToolTip().SetToolTip(btn, parts[0]);
+        new ToolTip().SetToolTip(btn, tooltip);
         UiKit.StyleButton(btn, BtnKind.Secondary);
         btn.FlatAppearance.MouseOverBackColor = Theme.AccentSoft;
         btn.FlatAppearance.BorderColor = Theme.Border;
         btn.Click += (_, _) => onClick();
-        _quick.Controls.Add(btn);
+        return btn;
     }
 
-    /// <summary>Tinggi panel tombol mengikuti jumlah baris tombol (maks 3 baris; sisanya digulung).</summary>
+    private bool _fittingQuick;
+
+    /// <summary>Tinggi panel tombol mengikuti baris kotak layanan (maks ±2,5 baris kotak; sisanya digulung).</summary>
     private void FitQuick()
     {
-        if (_quick.Controls.Count == 0 || _quick.ClientSize.Width <= 0) return;
-        var first = _quick.Controls[0];
-        int perRow = Math.Max(1, (_quick.ClientSize.Width - 4) / (first.Width + first.Margin.Horizontal));
-        int rows = (int)Math.Ceiling(_quick.Controls.Count / (double)perRow);
-        int h = Math.Min(rows, 3) * (first.Height + first.Margin.Vertical);
-        if (_quick.Height != h) _quick.Height = h;
+        if (_fittingQuick || _quick.Controls.Count == 0 || _quick.ClientSize.Width <= 0) return;
+        _fittingQuick = true;
+        try
+        {
+            _quick.PerformLayout();
+            int bottom = 0, boxH = 0;
+            foreach (Control c in _quick.Controls)
+            {
+                bottom = Math.Max(bottom, c.Bottom + c.Margin.Bottom);
+                boxH = Math.Max(boxH, c.Height + c.Margin.Vertical);
+            }
+            int h = Math.Min(bottom - _quick.AutoScrollPosition.Y, boxH * 5 / 2);
+            if (_quick.Height != h) _quick.Height = h;
+        }
+        finally { _fittingQuick = false; }
     }
 
     // ------------------------------------------------------------------ tambah item
