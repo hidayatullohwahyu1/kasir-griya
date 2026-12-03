@@ -215,6 +215,7 @@ public class FrmKasir : ThemedForm
         _btnNote.Click += (_, _) => EditNote();
         _btnCancel.Click += (_, _) => ClearCart();
         _grid.CellEndEdit += (_, e) => OnQtyEdited(e.RowIndex);
+        SetupCartMenu();
         _grid.DataError += (_, e) => { e.ThrowException = false; _grid.CancelEdit(); SetHint("Jumlah harus berupa angka."); };
         KeyDown += OnFormKeyDown;
         FormClosed += (_, _) => _flash.Dispose();
@@ -756,6 +757,38 @@ public class FrmKasir : ThemedForm
     // ------------------------------------------------------------------ ubah baris
 
     private CartLine? Selected => _grid.CurrentRow?.DataBoundItem as CartLine;
+
+    /// <summary>Klik kanan baris keranjang: pilih baris itu lalu tampilkan menu ubah / hapus.</summary>
+    private void SetupCartMenu()
+    {
+        var menu = new ContextMenuStrip { Font = Theme.Body, ShowImageMargin = false };
+        var miQty = new ToolStripMenuItem("Ubah jumlah", null, (_, _) => { if (Selected is { } l) BeginQtyEdit(l); }) { ShortcutKeyDisplayString = "F7" };
+        var miNote = new ToolStripMenuItem("Keterangan (mis. Perbup 38)", null, (_, _) => EditNote()) { ShortcutKeyDisplayString = "F12" };
+        var miUnit = new ToolStripMenuItem("Ganti satuan", null, (_, _) => ChangeUnit()) { ShortcutKeyDisplayString = "F5" };
+        var miPrice = new ToolStripMenuItem("Ubah harga (Pemilik)", null, (_, _) => OverridePrice()) { ShortcutKeyDisplayString = "F6" };
+        var miDel = new ToolStripMenuItem("Hapus baris", null, (_, _) => DeleteLine()) { ShortcutKeyDisplayString = "Del", ForeColor = Theme.Danger };
+        menu.Items.AddRange(new ToolStripItem[] { miQty, miNote, miUnit, miPrice, new ToolStripSeparator(), miDel });
+        menu.Opening += (_, e) =>
+        {
+            var line = Selected;
+            if (line == null) { e.Cancel = true; return; }
+            miUnit.Visible = line.Product != null;   // satuan hanya untuk barang
+            miPrice.Visible = _isOwner;
+        };
+
+        _grid.CellMouseDown += (_, e) =>
+        {
+            if (e.Button != MouseButtons.Right || e.RowIndex < 0 || e.RowIndex >= _lines.Count) return;
+            if (_grid.IsCurrentCellInEditMode) _grid.EndEdit();
+            _grid.CurrentCell = _grid.Rows[e.RowIndex].Cells[Math.Max(0, e.ColumnIndex)];
+            _grid.Rows[e.RowIndex].Selected = true;
+        };
+        _grid.CellMouseUp += (_, e) =>
+        {
+            if (e.Button != MouseButtons.Right || e.RowIndex < 0 || e.RowIndex >= _lines.Count) return;
+            menu.Show(Cursor.Position);
+        };
+    }
 
     /// <summary>Geser pilihan satu halaman ke atas (-1) atau ke bawah (+1); tabel ikut menggulung.</summary>
     private void ScrollCart(int dir)
