@@ -25,6 +25,19 @@ Harga ini sama dengan **Daftar Harga Griya Copy** yang ditempel di toko dan harg
   Contoh: 7 halaman = 3 lembar bolak-balik (3 × Rp600) + 1 lembar 1 sisi (Rp350) = **Rp2.150**.
 - Harga A4 dan F4 sama.
 
+**Harga bon** (nota yang tidak langsung lunas: dibayar sebagian atau belum dibayar, sisanya jadi utang pelanggan):
+
+| Jenis | Harga per lembar |
+|---|---:|
+| Fotokopi 1 sisi (A4 / F4) | Rp400 |
+| Fotokopi 2 sisi (bolak-balik) | Rp800 |
+
+- Saat bon, paket 3 lembar dan harga partai **tidak berlaku**: semua lembar dihitung rata.
+- 2 sisi dengan halaman ganjil: lembar terakhir yang tercetak 1 sisi dihitung Rp400.
+- Kalau langsung dibayar lunas, berlaku harga biasa di atas.
+- Di aplikasi: pilih pelanggan (F4), tekan Bayar (F9), lalu centang **Bayar sebagian (F4)**. Tagihan berubah ke harga bon secara otomatis.
+- Jasa lain (print, jilid, laminating) tetap harga biasa walaupun bon.
+
 ## 2. Print dari file (Epson L3210, kertas A4 / F4)
 
 | Jenis | Harga per lembar |

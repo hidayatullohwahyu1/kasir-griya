@@ -13,7 +13,7 @@ public static class ServiceCatalog
                    v.material_product_id, p.name AS material_product_name,
                    v.material_qty, v.unit_cost, v.is_quick, v.is_active,
                    v.input_mode, v.price_group, v.pack_qty, v.pack_price, v.odd_variant_id,
-                   TRIM(os.name || ' ' || ov.name) AS odd_variant_name, v.max_size, v.sort_order
+                   TRIM(os.name || ' ' || ov.name) AS odd_variant_name, v.max_size, v.sort_order, v.bon_price
             FROM service_variants v
             JOIN services s ON s.id = v.service_id
             LEFT JOIN products p ON p.id = v.material_product_id
@@ -59,6 +59,7 @@ public static class ServiceCatalog
         if (v.OddVariantId != null && v.InputMode != InputModes.Pages) return "Varian halaman ganjil hanya untuk cara isi \"halaman × rangkap\".";
         if (v.OddVariantId != null && v.OddVariantId == v.Id) return "Varian halaman ganjil tidak boleh varian ini sendiri.";
         if (v.MaxSize < 0) return "Tebal maksimal tidak boleh negatif.";
+        if (v.BonPrice < 0) return "Harga bon tidak boleh negatif (isi 0 bila sama dengan harga biasa).";
         return null;
     }
 
@@ -101,9 +102,9 @@ public static class ServiceCatalog
             v.Id = conn.ExecuteScalar<long>(@"
                 INSERT INTO service_variants
                   (service_id, name, unit, material_product_id, material_qty, unit_cost, is_quick, is_active,
-                   input_mode, price_group, pack_qty, pack_price, odd_variant_id, max_size, sort_order)
+                   input_mode, price_group, pack_qty, pack_price, odd_variant_id, max_size, sort_order, bon_price)
                 VALUES (@ServiceId, @Name, @Unit, @MaterialProductId, @MaterialQty, @UnitCost, @IsQuick, @IsActive,
-                        @InputMode, @PriceGroup, @PackQty, @PackPrice, @OddVariantId, @MaxSize, @SortOrder);
+                        @InputMode, @PriceGroup, @PackQty, @PackPrice, @OddVariantId, @MaxSize, @SortOrder, @BonPrice);
                 SELECT last_insert_rowid();", v, tx);
         }
         else
@@ -113,7 +114,7 @@ public static class ServiceCatalog
                        material_product_id = @MaterialProductId, material_qty = @MaterialQty,
                        unit_cost = @UnitCost, is_quick = @IsQuick, is_active = @IsActive,
                        input_mode = @InputMode, price_group = @PriceGroup, pack_qty = @PackQty, pack_price = @PackPrice,
-                       odd_variant_id = @OddVariantId, max_size = @MaxSize, sort_order = @SortOrder
+                       odd_variant_id = @OddVariantId, max_size = @MaxSize, sort_order = @SortOrder, bon_price = @BonPrice
                 WHERE id = @Id", v, tx);
         }
 
@@ -134,7 +135,7 @@ public static class ServiceCatalog
     // ------------------------------------------------------------------ tarif Griya Copy
 
     private sealed record GriyaItem(int Sort, string Service, string Variant, string Unit, string Mode, long[][] Tiers,
-        long Cost, string? Group = null, long PackQty = 0, long PackPrice = 0, string? OddOf = null, long MaxSize = 0);
+        long Cost, string? Group = null, long PackQty = 0, long PackPrice = 0, string? OddOf = null, long MaxSize = 0, long Bon = 0);
 
     /// <summary>
     /// Daftar harga "Aturan Harga Griya Copy" (berlaku 2 Desember 2026). Tarif: { mulai jumlah / mulai tebal, harga }.
@@ -143,8 +144,8 @@ public static class ServiceCatalog
     /// </summary>
     private static readonly GriyaItem[] Griya =
     {
-        new(10, "Fotokopi", "1 sisi", "lembar", InputModes.Pages, new[] { new[] { 1L, 350L }, new[] { 100L, 300L } }, 225, "FOTOKOPI", 3, 1000),
-        new(20, "Fotokopi", "2 sisi", "lembar", InputModes.Pages, new[] { new[] { 1L, 600L }, new[] { 100L, 550L } }, 330, "FOTOKOPI", OddOf: "Fotokopi|1 sisi"),
+        new(10, "Fotokopi", "1 sisi", "lembar", InputModes.Pages, new[] { new[] { 1L, 350L }, new[] { 100L, 300L } }, 225, "FOTOKOPI", 3, 1000, Bon: 400),
+        new(20, "Fotokopi", "2 sisi", "lembar", InputModes.Pages, new[] { new[] { 1L, 600L }, new[] { 100L, 550L } }, 330, "FOTOKOPI", OddOf: "Fotokopi|1 sisi", Bon: 800),
         new(30, "Print", "Hitam putih 1 sisi", "lembar", InputModes.Pages, new[] { new[] { 1L, 500L } }, 200),
         new(40, "Print", "Hitam putih 2 sisi", "lembar", InputModes.Pages, new[] { new[] { 1L, 900L } }, 300, OddOf: "Print|Hitam putih 1 sisi"),
         new(50, "Print", "Warna sedikit", "lembar", InputModes.Pages, new[] { new[] { 1L, 1000L } }, 350),
@@ -189,7 +190,7 @@ public static class ServiceCatalog
                     Id = old?.Id ?? 0, Name = g.Variant, Unit = g.Unit, UnitCost = g.Cost, IsQuick = true, IsActive = true,
                     MaterialProductId = old?.MaterialProductId, MaterialQty = old?.MaterialQty ?? 0,
                     InputMode = g.Mode, PriceGroup = g.Group, PackQty = g.PackQty, PackPrice = g.PackPrice,
-                    MaxSize = g.MaxSize, SortOrder = g.Sort,
+                    MaxSize = g.MaxSize, SortOrder = g.Sort, BonPrice = g.Bon,
                     OddVariantId = g.OddOf == null ? null : ids[g.OddOf.ToLowerInvariant()]
                 };
                 var tiers = g.Tiers.Select(t => new PriceTier { MinQty = t[0], Price = t[1] }).ToList();

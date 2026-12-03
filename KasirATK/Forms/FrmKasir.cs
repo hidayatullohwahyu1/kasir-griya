@@ -591,7 +591,8 @@ public class FrmKasir : ThemedForm
         ItemType = "SERVICE", VariantId = v.Id, BaseName = v.FullName, ItemName = v.FullName, UnitName = v.Unit,
         Quantity = qty, UnitCost = v.UnitCost, Tiers = tiers,
         MaterialProductId = v.MaterialProductId, MaterialQty = v.MaterialQty,
-        InputMode = v.InputMode, PriceGroup = v.PriceGroup, PackQty = v.PackQty, PackPrice = v.PackPrice, Size = size
+        InputMode = v.InputMode, PriceGroup = v.PriceGroup, PackQty = v.PackQty, PackPrice = v.PackPrice, Size = size,
+        BonPrice = v.BonPrice
     };
 
     /// <summary>
@@ -949,6 +950,7 @@ public class FrmKasir : ThemedForm
     {
         if (_grid.IsCurrentCellInEditMode) _grid.EndEdit();
         if (_lines.Count == 0) { SetHint("Keranjang kosong."); return; }
+        SetBon(false);     // harga biasa dulu; harga bon baru dipakai bila kasir memilih bayar sebagian
 
         var total = _lines.Sum(l => l.LineTotal) - _discount;
         var due = total - _dp;
@@ -970,9 +972,23 @@ public class FrmKasir : ThemedForm
             return;
         }
 
-        using var dlg = new FrmBayar(due, _customer != null);
+        // Tagihan bila nota jadi bon (bayar sebagian / belum bayar): jasa yang punya harga bon memakai harga itu.
+        var bonCopy = _lines.Select(l => { var c = l.Clone(); c.Bon = true; return c; }).ToList();
+        PricingService.PriceCart(bonCopy, _mode);
+        long dueBon = Math.Max(0, bonCopy.Sum(l => l.LineTotal) - _discount - _dp);
+
+        using var dlg = new FrmBayar(due, _customer != null, dueBon);
         if (dlg.ShowDialog(this) != DialogResult.OK) { _txtSearch.Focus(); return; }
+        SetBon(dlg.IsBon);
         SaveSale(dlg.Method, dlg.Received, dlg.PaidNow, false);
+    }
+
+    /// <summary>Tandai seluruh keranjang sebagai bon (atau bukan), lalu hitung ulang harganya.</summary>
+    private void SetBon(bool bon)
+    {
+        if (_lines.All(l => l.Bon == bon)) return;
+        foreach (var l in _lines) l.Bon = bon;
+        UpdateTotals();
     }
 
     private void SaveSale(string method, long received, long paidNow, bool allowNegative)

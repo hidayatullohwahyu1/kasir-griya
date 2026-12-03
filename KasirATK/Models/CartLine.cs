@@ -33,6 +33,8 @@ public class CartLine
     public long PackQty { get; set; }
     public long PackPrice { get; set; }
     public long Size { get; set; }                      // THICKNESS: tebal dokumen (lembar)
+    public long BonPrice { get; set; }                  // harga per satuan bila nota bon (0 = harga biasa)
+    public bool Bon { get; set; }                       // nota bon (ada sisa utang): pakai BonPrice, tanpa paket/partai
 
     /// <summary>
     /// Keterangan baris, mis. nama dokumen "Perbup 38". Tampil di depan nama di keranjang dan nota.

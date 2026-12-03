@@ -31,6 +31,7 @@ public class ServiceVariant
     public string? OddVariantName { get; set; }         // untuk tampilan
     public long MaxSize { get; set; }                   // THICKNESS: tebal maksimal (0 = tanpa batas)
     public long SortOrder { get; set; }
+    public long BonPrice { get; set; }                  // harga bila nota masih ada sisa utang (0 = harga biasa) (v6)
 
     public string FullName => $"{ServiceName} {Name}".Trim();
     public bool IsDuplex => InputMode == InputModes.Pages && OddVariantId != null;
@@ -45,6 +46,7 @@ public class ServiceVariant
             if (InputMode == InputModes.Thickness) parts.Add(MaxSize > 0 ? $"menurut tebal (maks {MaxSize})" : "menurut tebal");
             if (PackQty > 0) parts.Add($"paket {PackQty} = {PackPrice:N0}");
             if (!string.IsNullOrWhiteSpace(PriceGroup)) parts.Add("partai: " + PriceGroup);
+            if (BonPrice > 0) parts.Add($"bon {BonPrice:N0}");
             return string.Join(" · ", parts);
         }
     }

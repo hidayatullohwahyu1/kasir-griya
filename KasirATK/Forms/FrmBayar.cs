@@ -9,7 +9,18 @@ namespace KasirATK.Forms;
 /// </summary>
 public class FrmBayar : ThemedForm
 {
-    private readonly long _due;
+    private readonly long _dueNormal;
+    private readonly long? _dueBon;
+    /// <summary>Tagihan: bila bayar sebagian (bon) dan ada harga bon, pakai total harga bon.</summary>
+    private long _due => Partial && _dueBon is long b ? b : _dueNormal;
+    private readonly Label _lblTotal = new()
+    {
+        Font = new Font("Segoe UI", 20, FontStyle.Bold), AutoSize = false, Height = 56, Dock = DockStyle.Top, TextAlign = ContentAlignment.MiddleCenter
+    };
+    private readonly Label _lblBon = new() { AutoSize = true, MaximumSize = new Size(400, 0), ForeColor = Theme.WarnText, Margin = new Padding(3, 2, 3, 3) };
+
+    /// <summary>Nota bon: dibayar sebagian / belum dibayar, sisa jadi piutang (harga bon berlaku).</summary>
+    public bool IsBon { get; private set; }
     private readonly ComboBox _cmbMethod = new() { DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 12) };
     private readonly CheckBox _chkPartial = new() { Text = "Bayar sebagian (sisa jadi piutang)", AutoSize = true, Margin = new Padding(3, 10, 3, 3) };
     private readonly Label _lblReceived = new() { Text = "Uang diterima", AutoSize = true, Margin = new Padding(3, 12, 3, 3) };
@@ -28,23 +39,20 @@ public class FrmBayar : ThemedForm
 
     private bool Partial => _chkPartial.Visible && _chkPartial.Checked;
 
-    public FrmBayar(long dueNow, bool allowPartial)
+    /// <param name="dueBon">Tagihan bila nota jadi bon (harga bon), atau null bila sama dengan dueNow.</param>
+    public FrmBayar(long dueNow, bool allowPartial, long? dueBon = null)
     {
-        _due = dueNow;
+        _dueNormal = dueNow;
+        _dueBon = dueBon is long db && db != dueNow ? db : null;
         Text = "Pembayaran";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
         MaximizeBox = MinimizeBox = false;
         ShowInTaskbar = false;
-        ClientSize = new Size(440, 470);
+        ClientSize = new Size(440, 510);
         AcceptButton = _btnOk;
         KeyPreview = true;
 
-        var lblTotal = new Label
-        {
-            Text = "BAYAR  " + CurrencyHelper.Format(dueNow), Font = new Font("Segoe UI", 20, FontStyle.Bold),
-            AutoSize = false, Height = 56, Dock = DockStyle.Top, TextAlign = ContentAlignment.MiddleCenter
-        };
 
         _cmbMethod.Items.AddRange(new object[] { "Tunai", "Transfer", "QRIS" });
         _cmbMethod.SelectedIndex = 0;
@@ -55,6 +63,7 @@ public class FrmBayar : ThemedForm
         _cmbMethod.Width = 400;
         panel.Controls.Add(_cmbMethod);
         panel.Controls.Add(_chkPartial);
+        panel.Controls.Add(_lblBon);
         panel.Controls.Add(_lblReceived);
         _txtReceived.Width = 400;
         panel.Controls.Add(_txtReceived);
@@ -68,7 +77,7 @@ public class FrmBayar : ThemedForm
         panel.Controls.Add(_lblError);
 
         Controls.Add(panel);
-        Controls.Add(lblTotal);
+        Controls.Add(_lblTotal);
         Controls.Add(_btnOk);
         panel.BringToFront();
 
@@ -117,6 +126,11 @@ public class FrmBayar : ThemedForm
     private void Refresh_()
     {
         bool cash = Method == "TUNAI";
+        _lblTotal.Text = "BAYAR  " + CurrencyHelper.Format(_due);
+        _lblBon.Visible = Partial && _dueBon != null;
+        _lblBon.Text = _dueBon == null ? "" :
+            "Harga bon berlaku untuk jasa yang punya harga bon (mis. fotokopi), tanpa paket dan harga partai. " +
+            $"Tagihan lunas: {CurrencyHelper.Format(_dueNormal)}.";
         _lblReceived.Text = Partial ? (cash ? "Uang diterima (boleh kurang dari tagihan)" : "Jumlah dibayar sekarang") : "Uang diterima";
         // Tunai: selalu bisa diketik. Non-tunai: hanya bisa diketik bila bayar sebagian.
         _txtReceived.Enabled = cash || Partial;
@@ -157,6 +171,7 @@ public class FrmBayar : ThemedForm
             }
             PaidNow = paid;
             Received = paid;
+            IsBon = true;     // dicatat sekarang: setelah dialog tertutup, centang tidak lagi terbaca "terlihat"
         }
         else if (Method == "TUNAI")
         {

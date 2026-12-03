@@ -34,6 +34,7 @@ public class FrmJasaEdit : ThemedForm
     private readonly TextBox _txtPackPrice = new() { Text = "0" };
     private readonly ComboBox _cmbOdd = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly TextBox _txtMaxSize = new() { Text = "0" };
+    private readonly TextBox _txtBon = new() { Text = "0" };
     private readonly CheckBox _chkQuick = new() { Text = "Tombol cepat di kasir", AutoSize = true };
     private readonly CheckBox _chkActive = new() { Text = "Aktif", Checked = true, AutoSize = true };
     private readonly GroupBox _grpTiers = new() { Dock = DockStyle.Fill, Padding = new Padding(8) };
@@ -66,7 +67,7 @@ public class FrmJasaEdit : ThemedForm
         AddRow(form, "Jasa (mis. Fotokopi)", _cmbService, "Varian (mis. 1 sisi)", _txtName);
         AddRow(form, "Satuan", _cmbUnit, "Urutan tombol", _txtSort);
         AddRow(form, "Bahan yang terpakai", _cmbMaterial, "Pakai bahan per unit", _txtMaterialQty);
-        AddRow(form, "Estimasi biaya per unit", _txtCost, "", new Label());
+        AddRow(form, "Estimasi biaya per unit", _txtCost, "Harga bon (0 = harga biasa)", _txtBon);
         AddRow(form, "Cara isi jumlah", _cmbMode, "Kelompok harga partai", _txtGroup);
         AddRow(form, "Paket: isi (0 = tanpa)", _txtPackQty, "Paket: harga per paket", _txtPackPrice);
         AddRow(form, "Halaman ganjil dihitung", _cmbOdd, "Tebal maksimal (lembar)", _txtMaxSize);
@@ -128,6 +129,7 @@ public class FrmJasaEdit : ThemedForm
             _txtPackPrice.Text = existing.PackPrice.ToString();
             _cmbOdd.SelectedValue = existing.OddVariantId ?? 0L;
             _txtMaxSize.Text = existing.MaxSize.ToString();
+            _txtBon.Text = existing.BonPrice.ToString();
             _chkQuick.Checked = existing.IsQuick;
             _chkActive.Checked = existing.IsActive;
             foreach (var t in ServiceCatalog.GetTiers(existing.Id))
@@ -182,6 +184,7 @@ public class FrmJasaEdit : ThemedForm
         if (!CurrencyHelper.TryParse(_txtPackQty.Text, out var packQty)) packQty = 0;
         if (!CurrencyHelper.TryParse(_txtPackPrice.Text, out var packPrice)) packPrice = 0;
         if (!CurrencyHelper.TryParse(_txtMaxSize.Text, out var maxSize)) maxSize = 0;
+        if (!CurrencyHelper.TryParse(_txtBon.Text, out var bon)) { Fail("Harga bon harus angka (isi 0 bila sama dengan harga biasa)."); return; }
 
         long? materialId = _cmbMaterial.SelectedValue is long id && id > 0 ? id : null;
         if (materialId == null) matQty = 0;
@@ -217,6 +220,7 @@ public class FrmJasaEdit : ThemedForm
         v.PackPrice = thick ? 0 : packPrice;
         v.OddVariantId = v.InputMode == InputModes.Pages && _cmbOdd.SelectedValue is long odd && odd > 0 ? odd : null;
         v.MaxSize = thick ? maxSize : 0;
+        v.BonPrice = bon;
 
         err = ServiceCatalog.ValidateRules(v);
         if (err != null) { Fail(err); return; }

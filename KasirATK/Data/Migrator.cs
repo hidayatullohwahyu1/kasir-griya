@@ -61,6 +61,18 @@ ALTER TABLE service_variants ADD COLUMN max_size INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE service_variants ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;
 ";
 
+    /// <summary>
+    /// v6: harga bon (nota yang masih ada sisa utang). 0 = tetap harga biasa.
+    /// Aturan Griya Copy: fotokopi 1 sisi Rp400, 2 sisi Rp800 per lembar, tanpa paket dan tanpa harga partai.
+    /// </summary>
+    public const string Migration6 = @"
+ALTER TABLE service_variants ADD COLUMN bon_price INTEGER NOT NULL DEFAULT 0;
+UPDATE service_variants SET bon_price = 400
+ WHERE LOWER(TRIM(name)) = '1 sisi' AND service_id IN (SELECT id FROM services WHERE LOWER(TRIM(name)) = 'fotokopi');
+UPDATE service_variants SET bon_price = 800
+ WHERE LOWER(TRIM(name)) = '2 sisi' AND service_id IN (SELECT id FROM services WHERE LOWER(TRIM(name)) = 'fotokopi');
+";
+
     // Resource = nama berkas Embedded Resource, atau null bila SQL ada di kolom Sql.
     private static readonly (int Version, string? Resource, string? Sql)[] Migrations =
     {
@@ -69,6 +81,7 @@ ALTER TABLE service_variants ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;
         (3, null, Migration3),
         (4, null, Migration4),
         (5, null, Migration5),
+        (6, null, Migration6),
     };
 
     public static int LatestVersion => Migrations.Max(m => m.Version);

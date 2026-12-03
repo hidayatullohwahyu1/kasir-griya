@@ -136,6 +136,14 @@ public static class PricingService
             if (l.BaseName.Length > 0) l.ItemName = l.Label(l.InputMode == InputModes.Thickness ? $"{l.BaseName} ({l.Size} lbr)" : l.BaseName);
             return;
         }
+        if (l.Bon && l.BonPrice > 0 && l.ItemType == "SERVICE")
+        {
+            // Nota bon (masih ada sisa utang): harga bon rata, paket dan harga partai tidak berlaku.
+            l.UnitPrice = l.BonPrice;
+            l.LineTotal = l.Quantity * l.BonPrice;
+            if (l.BaseName.Length > 0) l.ItemName = l.Label($"{l.BaseName} (harga bon)");
+            return;
+        }
         if (l.ItemType != "SERVICE" || l.Tiers.Count == 0)
         {
             l.LineTotal = l.Quantity * l.UnitPrice;
