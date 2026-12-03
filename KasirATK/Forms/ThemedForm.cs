@@ -13,6 +13,14 @@ public class ThemedForm : Form
     protected virtual bool ShowMinimize => true;
     protected virtual bool ShowMaximize => true;
 
+    /// <summary>Ikon aplikasi (tertanam di KasirATK.exe lewat ApplicationIcon).</summary>
+    private static readonly Icon? AppIcon = LoadAppIcon();
+    private static Icon? LoadAppIcon()
+    {
+        try { return Icon.ExtractAssociatedIcon(Application.ExecutablePath); }
+        catch { return null; }
+    }
+
     private const int WM_NCHITTEST = 0x84;
     private const int Grip = 7;
 
@@ -23,6 +31,7 @@ public class ThemedForm : Form
         // dan jarak sesuai skala Windows (125%, 150%) sehingga ikut membesar bersama hurufnya dan teks tidak terpotong.
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
+        if (AppIcon != null) Icon = AppIcon;     // ikon "Rp" di title bar & taskbar
         if (Frameless)
         {
             FormBorderStyle = FormBorderStyle.None;

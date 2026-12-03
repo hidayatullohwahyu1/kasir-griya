@@ -9,6 +9,11 @@
     <RootNamespace>KasirATK</RootNamespace>
     <AssemblyName>KasirATK</AssemblyName>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <!-- Ikon "Rp" dan nama yang tampil di Windows (pencarian Start, Task Manager). Ikon dibuat ulang dengan Assets\make-icon.ps1 -->
+    <ApplicationIcon>Assets\KasirGriya.ico</ApplicationIcon>
+    <Product>Kasir Griya</Product>
+    <AssemblyTitle>Kasir Griya</AssemblyTitle>
+    <Company>Griya Copy</Company>
     <!-- Ringan & cepat: start-up lebih cepat, tanpa simbol debug di rilis -->
     <TieredPGO>true</TieredPGO>
     <TieredCompilationQuickJitForLoops>true</TieredCompilationQuickJitForLoops>

@@ -23,15 +23,15 @@
 [Setup]
 ; AppId tetap (jangan diubah): Windows mengenali versi baru sebagai update aplikasi yang sama.
 AppId={{6E2B7C1A-4F3D-4C8E-9A51-2D7F0B9E4A63}
-AppName=Kasir ATK
+AppName=Kasir Griya
 AppVersion={#AppVersion}
-AppVerName=Kasir ATK {#AppVersion}
+AppVerName=Kasir Griya {#AppVersion}
 AppPublisher=Griya Copy
 DefaultDirName={autopf}\KasirATK
-DefaultGroupName=Kasir ATK
+DefaultGroupName=Kasir Griya
 DisableProgramGroupPage=yes
 UninstallDisplayIcon={app}\KasirATK.exe
-UninstallDisplayName=Kasir ATK
+UninstallDisplayName=Kasir Griya
 OutputDir={#OutputDir}
 OutputBaseFilename=KasirATK-Setup-{#AppVersion}-{#Arch}
 Compression=lzma2/max
@@ -43,7 +43,10 @@ PrivilegesRequiredOverridesAllowed=commandline
 CloseApplications=yes
 RestartApplications=no
 VersionInfoVersion={#AppVersion}
-VersionInfoProductName=Kasir ATK
+VersionInfoProductName=Kasir Griya
+SetupIconFile=Assets\KasirGriya.ico
+; Nama grup lama ("Kasir ATK") tidak dipakai lagi: shortcut selalu "Kasir Griya".
+UsePreviousGroup=no
 #if Arch == "x64"
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -55,21 +58,28 @@ Name: "desktopicon"; Description: "Buat shortcut di Desktop"; GroupDescription: 
 [Files]
 Source: "{#SourceDir}\KasirATK.exe"; DestDir: "{app}"; Flags: ignoreversion
 
+[InstallDelete]
+; Shortcut nama lama dari versi sebelumnya (Kasir ATK) dihapus agar tidak dobel di pencarian Start.
+Type: files; Name: "{autoprograms}\Kasir ATK\Kasir ATK.lnk"
+Type: files; Name: "{autoprograms}\Kasir ATK\Uninstall Kasir ATK.lnk"
+Type: dirifempty; Name: "{autoprograms}\Kasir ATK"
+Type: files; Name: "{autodesktop}\Kasir ATK.lnk"
+
 [Icons]
-Name: "{group}\Kasir ATK"; Filename: "{app}\KasirATK.exe"
-Name: "{group}\Uninstall Kasir ATK"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\Kasir ATK"; Filename: "{app}\KasirATK.exe"; Tasks: desktopicon
+Name: "{group}\Kasir Griya"; Filename: "{app}\KasirATK.exe"; Comment: "Kasir ATK & Fotokopi Griya Copy"
+Name: "{group}\Uninstall Kasir Griya"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\Kasir Griya"; Filename: "{app}\KasirATK.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\KasirATK.exe"; Description: "Buka Kasir ATK sekarang"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\KasirATK.exe"; Description: "Buka Kasir Griya sekarang"; Flags: nowait postinstall skipifsilent
 
 [Messages]
-FinishedLabel=Kasir ATK sudah terpasang.%n%nData toko (nota, stok, pelanggan, backup) tersimpan di folder data Windows dan tidak terpengaruh oleh pemasangan, update, maupun uninstall.
+FinishedLabel=Kasir Griya sudah terpasang.%n%nData toko (nota, stok, pelanggan, backup) tersimpan di folder data Windows dan tidak terpengaruh oleh pemasangan, update, maupun uninstall.
 
 [Code]
 function InitializeUninstall(): Boolean;
 begin
-  Result := MsgBox('Uninstall hanya menghapus PROGRAM Kasir ATK.' + #13#10 +
+  Result := MsgBox('Uninstall hanya menghapus PROGRAM Kasir Griya.' + #13#10 +
     'Data toko (database & backup) TIDAK dihapus dan tetap ada di folder:' + #13#10 +
     '%LOCALAPPDATA%\KasirATK' + #13#10#13#10 + 'Lanjutkan uninstall?', mbConfirmation, MB_YESNO) = IDYES;
 end;

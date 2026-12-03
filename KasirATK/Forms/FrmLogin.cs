@@ -22,7 +22,7 @@ public class FrmLogin : ThemedForm
     {
         _setupMode = !AuthService.HasAnyUser();
 
-        Text = _setupMode ? "Kasir ATK - Buat Akun Pemilik" : "Kasir ATK - Masuk";
+        Text = _setupMode ? "Kasir Griya - Buat Akun Pemilik" : "Kasir Griya - Masuk";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterScreen;
         MaximizeBox = false;

@@ -47,7 +47,7 @@ public class FrmMain : ThemedForm
 
     public FrmMain()
     {
-        Text = "Kasir ATK & Fotokopi";
+        Text = "Kasir Griya";
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(1240, 720);
         MinimumSize = new Size(1000, 600);
@@ -75,7 +75,7 @@ public class FrmMain : ThemedForm
         var brand = new Panel { Dock = DockStyle.Top, Height = 74, BackColor = Theme.Sidebar, Tag = "ui" };
         brand.Controls.Add(new Label
         {
-            Text = "KASIR ATK", ForeColor = Color.White, Font = new Font(Theme.FontName, 15f, FontStyle.Bold), AutoSize = false,
+            Text = "KASIR GRIYA", ForeColor = Color.White, Font = new Font(Theme.FontName, 15f, FontStyle.Bold), AutoSize = false,
             Dock = DockStyle.Top, Height = 40, Padding = new Padding(18, 12, 0, 0), UseMnemonic = false, Tag = "ui"
         });
         brand.Controls.Add(_lblStore);
@@ -282,7 +282,7 @@ public class FrmMain : ThemedForm
     private void RefreshDashboard()
     {
         try { using (Helpers.Perf.Time("isi dashboard")) Fill(); }
-        catch (Exception ex) { Dialog.Info(this, "Kasir ATK", "Gagal memuat ringkasan:\n" + ex.Message, DialogKind.Warning); }
+        catch (Exception ex) { Dialog.Info(this, "Kasir Griya", "Gagal memuat ringkasan:\n" + ex.Message, DialogKind.Warning); }
     }
 
     private void Fill()

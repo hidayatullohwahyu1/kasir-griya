@@ -33,7 +33,7 @@ static class Program
         }
         catch (Exception ex)
         {
-            Dialog.Info(null, "Kasir ATK", "Database gagal disiapkan:\n\n" + ex.Message, DialogKind.Error);
+            Dialog.Info(null, "Kasir Griya", "Database gagal disiapkan:\n\n" + ex.Message, DialogKind.Error);
             return;
         }
 
@@ -43,7 +43,7 @@ static class Program
         Helpers.Perf.Mark("siap tampil login");
         _ = Task.Run(FrmMain.WarmUp);          // dashboard pertama langsung cepat (berjalan saat PIN diketik)
         if (startWarning != null)
-            Dialog.Info(null, "Kasir ATK", startWarning, DialogKind.Warning);
+            Dialog.Info(null, "Kasir Griya", startWarning, DialogKind.Warning);
 
         do
         {
@@ -77,7 +77,7 @@ static class Program
             }
             catch { /* log gagal tidak boleh membuat error baru */ }
 
-            Dialog.Info(null, "Kasir ATK", "Terjadi kesalahan:\n\n" + ex.Message +
+            Dialog.Info(null, "Kasir Griya", "Terjadi kesalahan:\n\n" + ex.Message +
                 "\n\nData yang sudah disimpan tetap aman. Rincian teknis dicatat di error.log (folder data aplikasi). " +
                 "Jika berulang, kirim file itu ke pengembang.", DialogKind.Warning);
         }
