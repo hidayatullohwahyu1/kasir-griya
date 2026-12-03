@@ -133,7 +133,7 @@ public static class PricingService
         {
             l.UnitPrice = l.OverridePrice.Value;
             l.LineTotal = l.Quantity * l.UnitPrice;
-            if (l.BaseName.Length > 0) l.ItemName = l.InputMode == InputModes.Thickness ? $"{l.BaseName} ({l.Size} lbr)" : l.BaseName;
+            if (l.BaseName.Length > 0) l.ItemName = l.Label(l.InputMode == InputModes.Thickness ? $"{l.BaseName} ({l.Size} lbr)" : l.BaseName);
             return;
         }
         if (l.ItemType != "SERVICE" || l.Tiers.Count == 0)
@@ -156,7 +156,7 @@ public static class PricingService
             l.LineTotal = r.Total;    // total langsung, bukan UnitPrice x Quantity (hindari selisih pembulatan)
             detail = r.Detail;
         }
-        if (l.BaseName.Length > 0) l.ItemName = detail.Length > 0 ? $"{l.BaseName} ({detail})" : l.BaseName;
+        if (l.BaseName.Length > 0) l.ItemName = l.Label(detail.Length > 0 ? $"{l.BaseName} ({detail})" : l.BaseName);
     }
 
     private static string GroupKey(string? g) => (g ?? "").Trim().ToUpperInvariant();

@@ -68,10 +68,11 @@ public class FrmKasir : ThemedForm
     };
     private readonly Button _btnPay = UiKit.MakeButton("BAYAR  (F9)", BtnKind.Primary, 64, new Font(Theme.FontName, 15f, FontStyle.Bold));
     private readonly Button _btnCancel = UiKit.MakeButton("Batal", BtnKind.Danger, 40);
-    private readonly Button _btnPrint = UiKit.MakeButton("Cetak nota  F11", BtnKind.Secondary, 40);
+    private readonly Button _btnPrint = UiKit.MakeButton("Cetak  F11", BtnKind.Secondary, 40);
     private readonly Button _btnQty = UiKit.MakeButton("Jumlah  F7", BtnKind.Secondary, 36, Theme.Body);
     private readonly Button _btnDisc = UiKit.MakeButton("Diskon  F8", BtnKind.Secondary, 36, Theme.Body);
     private readonly Button _btnDel = UiKit.MakeButton("Hapus baris", BtnKind.Secondary, 36, Theme.Body);
+    private readonly Button _btnNote = UiKit.MakeButton("Keterangan F12", BtnKind.Secondary, 40);
 
     private static Label Value(Color color, bool bold = false) => new()
     {
@@ -165,16 +166,17 @@ public class FrmKasir : ThemedForm
         flow.Controls.Add(small);
 
         var big = new FlowLayoutPanel { Width = 340, Height = 48, WrapContents = false, BackColor = Theme.Card, Margin = new Padding(0), Tag = "ui" };
-        _btnCancel.Width = 106; _btnPrint.Width = 222;
-        foreach (var b in new[] { _btnCancel, _btnPrint }) { b.Margin = new Padding(3, 3, 3, 3); big.Controls.Add(b); }
+        _btnCancel.Width = 80; _btnNote.Width = 124; _btnPrint.Width = 118;
+        _btnNote.Font = _btnPrint.Font = Theme.BodyBold;
+        foreach (var b in new[] { _btnCancel, _btnNote, _btnPrint }) { b.Margin = new Padding(3, 3, 3, 3); big.Controls.Add(b); }
         flow.Controls.Add(big);
 
         flow.Controls.Add(_lblChange);
         flow.Controls.Add(_lblHint);
         flow.Controls.Add(_lblKeys = new Label
         {
-            AutoSize = false, Width = 340, Height = 84, ForeColor = Theme.TextMuted, Font = Theme.Small, UseMnemonic = false, Tag = "ui",
-            Text = "F2 cari  •  F3 pilih jasa  •  F4 pelanggan\nF5 satuan  •  F6 ubah harga (Pemilik)\nF7 / klik sel kuning = ubah jumlah\nF8 diskon  •  F9 bayar  •  F10 Lainnya\nF11 cetak nota  •  Del hapus baris  •  Esc kosongkan / tutup"
+            AutoSize = false, Width = 340, Height = 100, ForeColor = Theme.TextMuted, Font = Theme.Small, UseMnemonic = false, Tag = "ui",
+            Text = "F2 cari  •  F3 pilih jasa  •  F4 pelanggan\nF5 satuan  •  F6 ubah harga (Pemilik)\nF7 / klik sel kuning = ubah jumlah\nF8 diskon  •  F9 bayar  •  F10 Lainnya\nF11 cetak nota  •  F12 keterangan baris\nDel hapus baris  •  Esc kosongkan / tutup"
         });
         card.Controls.Add(flow);
         // Layar pendek (1366x768, mode pesanan, skala 125%): daftar tombol pintas disembunyikan bila tidak muat,
@@ -210,6 +212,7 @@ public class FrmKasir : ThemedForm
         _btnDisc.Click += (_, _) => SetDiscount();
         _btnDel.Click += (_, _) => DeleteLine();
         _btnPrint.Click += (_, _) => ShowLastReceipt();
+        _btnNote.Click += (_, _) => EditNote();
         _btnCancel.Click += (_, _) => ClearCart();
         _grid.CellEndEdit += (_, e) => OnQtyEdited(e.RowIndex);
         _grid.DataError += (_, e) => { e.ThrowException = false; _grid.CancelEdit(); SetHint("Jumlah harus berupa angka."); };
@@ -265,7 +268,7 @@ public class FrmKasir : ThemedForm
     {
         if (_lines.Count == 0) { SetHint("Keranjang sudah kosong."); return; }
         if (!ConfirmClear()) return;
-        _lines.Clear(); _discount = 0; UpdateTotals();
+        _lines.Clear(); _discount = 0; _lastNote = ""; UpdateTotals();
         _txtSearch.Focus();
     }
 
@@ -464,7 +467,7 @@ public class FrmKasir : ThemedForm
 
     private void AddProduct(Product p)
     {
-        var existing = _lines.FirstOrDefault(l => l.ProductId == p.Id && l.QtyInBase == 1 && l.OverridePrice == null);
+        var existing = _lines.FirstOrDefault(l => l.ProductId == p.Id && l.QtyInBase == 1 && l.OverridePrice == null && l.Note.Length == 0);
         if (existing != null)
         {
             existing.Quantity++;
@@ -498,7 +501,7 @@ public class FrmKasir : ThemedForm
         }
 
         // Jumlah langsung: baris yang sudah ada -> ubah jumlahnya; baris baru -> jumlah 1 lalu langsung bisa diketik.
-        var existing = _lines.FirstOrDefault(l => l.VariantId == v.Id && l.OverridePrice == null);
+        var existing = _lines.FirstOrDefault(l => l.VariantId == v.Id && l.OverridePrice == null && l.Note.Length == 0);
         if (existing != null) { BeginQtyEdit(existing); return; }
 
         var line = NewServiceLine(v, tiers, 1, 0);
@@ -516,20 +519,48 @@ public class FrmKasir : ThemedForm
         InputMode = v.InputMode, PriceGroup = v.PriceGroup, PackQty = v.PackQty, PackPrice = v.PackPrice, Size = size
     };
 
-    /// <summary>Tambah jumlah ke baris varian yang sama (dan tebal yang sama untuk jilid), atau buat baris baru.</summary>
-    private static int MergeOrAdd(IList<CartLine> lines, ServiceVariant v, List<PriceTier> tiers, long qty, long size)
+    /// <summary>
+    /// Tambah jumlah ke baris varian yang sama (tebal sama untuk jilid, keterangan sama), atau buat baris baru.
+    /// Keterangan berbeda (mis. "Perbup 38" dan "Perda 28") = baris terpisah agar nota rinci per dokumen.
+    /// </summary>
+    private static int MergeOrAdd(IList<CartLine> lines, ServiceVariant v, List<PriceTier> tiers, long qty, long size, string note = "")
     {
         for (int i = 0; i < lines.Count; i++)
         {
             var l = lines[i];
-            if (l.VariantId == v.Id && l.OverridePrice == null && !l.IsManual && l.Size == size)
+            if (l.VariantId == v.Id && l.OverridePrice == null && !l.IsManual && l.Size == size && l.SameNote(note))
             {
                 l.Quantity += qty;
                 return i;
             }
         }
-        lines.Add(NewServiceLine(v, tiers, qty, size));
+        var line = NewServiceLine(v, tiers, qty, size);
+        line.Note = note.Trim();
+        lines.Add(line);
         return lines.Count - 1;
+    }
+
+    /// <summary>Keterangan terakhir yang diketik (mis. "Perbup 38"), diisikan lagi untuk jasa berikutnya (jilid dokumen yang sama).</summary>
+    private string _lastNote = "";
+
+    /// <summary>F12: beri / ubah keterangan baris terpilih (mis. nama dokumen). Kosongkan untuk menghapus.</summary>
+    private void EditNote()
+    {
+        var line = Selected;
+        if (line == null) { SetHint("Pilih baris di keranjang dulu, lalu tekan F12 untuk memberi keterangan."); return; }
+        var text = InputBox.Show(this, "Keterangan baris", "Keterangan di nota, mis. Perbup 38 (kosongkan untuk menghapus):", line.Note);
+        if (text == null) { _txtSearch.Focus(); return; }
+        text = text.Trim();
+        if (text.Length > 40) text = text[..40];
+
+        if (line.BaseName.Length == 0) line.BaseName = line.ItemName;   // barang / item bebas: simpan nama asli sekali
+        line.Note = text;
+        if (!line.IsTieredService) line.ItemName = line.Label(line.BaseName);
+        if (text.Length > 0) _lastNote = text;
+        _lines.ResetItem(_lines.IndexOf(line));
+        UpdateTotals();
+        SetHint(text.Length > 0 ? $"Keterangan \"{text}\" ditambahkan." : "Keterangan dihapus.");
+        _txtSearch.Focus();
     }
 
     /// <summary>Tambahan total nota bila 'apply' dijalankan, dihitung pada salinan keranjang (harga partai ikut diperhitungkan).</summary>
@@ -569,11 +600,14 @@ public class FrmKasir : ThemedForm
             if (odd == null || oddTiers!.Count == 0) { SetHint($"Varian halaman ganjil untuk {v.FullName} belum diatur (menu Atur Harga)."); return; }
         }
 
-        void Apply(List<CartLine> lines, long pages, long copies)
+        FrmJumlahJasa? dlgRef = null;
+        string NoteNow() => dlgRef?.CurrentNote ?? _lastNote;
+
+        void Apply(List<CartLine> lines, long pages, long copies, string note)
         {
             var (duplex, single) = PricingService.SplitPages(pages, copies, odd != null);
-            if (duplex > 0) MergeOrAdd(lines, v, tiers, duplex, 0);
-            if (single > 0) MergeOrAdd(lines, odd ?? v, odd != null ? oddTiers! : tiers, single, 0);
+            if (duplex > 0) MergeOrAdd(lines, v, tiers, duplex, 0, note);
+            if (single > 0) MergeOrAdd(lines, odd ?? v, odd != null ? oddTiers! : tiers, single, 0, note);
         }
 
         string Describe(long pages, long copies)
@@ -594,21 +628,24 @@ public class FrmKasir : ThemedForm
             long cheapest = PricingService.CheapestUnitPrice(tiers, v.PackQty, v.PackPrice);
             if (odd != null) cheapest = Math.Min(cheapest, PricingService.CheapestUnitPrice(oddTiers!, odd.PackQty, odd.PackPrice));
             long upper = Math.Min(amount / cheapest * 2 + 2, 20_000);
-            long pages = PricingService.MaxCountWithin(amount, upper, n => PreviewDelta(lines => Apply(lines, n, 1)));
+            var note = NoteNow();
+            long pages = PricingService.MaxCountWithin(amount, upper, n => PreviewDelta(lines => Apply(lines, n, 1, note)));
             if (pages == 0) return (0, $"Uang {CurrencyHelper.Format(amount)} belum cukup untuk 1 halaman.");
-            long cost = PreviewDelta(lines => Apply(lines, pages, 1));
+            long cost = PreviewDelta(lines => Apply(lines, pages, 1, note));
             return (pages, $"Uang {CurrencyHelper.Format(amount)} → {pages:N0} halaman, kembali {CurrencyHelper.Format(amount - cost)}");
         }
 
         using var dlg = new FrmJumlahJasa(v.FullName, "Jumlah halaman", "Rangkap", 1, (p, c) =>
         {
-            long delta = PreviewDelta(lines => Apply(lines, p, c));
+            long delta = PreviewDelta(lines => Apply(lines, p, c, NoteNow()));
             return (true, Describe(p, c) + $"\nTambah ke nota: {CurrencyHelper.Format(delta)}");
-        }, FromMoney);
+        }, FromMoney, _lastNote);
+        dlgRef = dlg;
         if (dlg.ShowDialog(this) != DialogResult.OK) { _txtSearch.Focus(); return; }
 
-        ApplyToCart(lines => Apply(lines, dlg.Value1, dlg.Value2));
-        SetHint($"{v.FullName}: {Describe(dlg.Value1, dlg.Value2).Replace("\n", " ")}");
+        _lastNote = dlg.Note;
+        ApplyToCart(lines => Apply(lines, dlg.Value1, dlg.Value2, dlg.Note));
+        SetHint($"{(dlg.Note.Length > 0 ? dlg.Note + ": " : "")}{v.FullName}: {Describe(dlg.Value1, dlg.Value2).Replace("\n", " ")}");
     }
 
     /// <summary>Jilid: harga per buku dipilih dari tebal dokumen. Lebih tebal dari batas -> pakai Lainnya.</summary>
@@ -625,11 +662,12 @@ public class FrmKasir : ThemedForm
             var price = PricingService.PriceBySize(tiers, size);
             return (true, $"{size:N0} lembar: {CurrencyHelper.Format(price)} per buku\n" +
                           $"{books:N0} buku = {CurrencyHelper.Format(price * books)}");
-        });
+        }, note: _lastNote);
         if (dlg.ShowDialog(this) != DialogResult.OK) { _txtSearch.Focus(); return; }
 
-        ApplyToCart(lines => MergeOrAdd(lines, v, tiers, dlg.Value2, dlg.Value1));
-        SetHint($"{v.FullName} {dlg.Value1} lembar × {dlg.Value2} buku");
+        _lastNote = dlg.Note;
+        ApplyToCart(lines => MergeOrAdd(lines, v, tiers, dlg.Value2, dlg.Value1, dlg.Note));
+        SetHint($"{(dlg.Note.Length > 0 ? dlg.Note + ": " : "")}{v.FullName} {dlg.Value1} lembar × {dlg.Value2} buku");
     }
 
     private void PickService()
@@ -844,6 +882,7 @@ public class FrmKasir : ThemedForm
 
             _lines.Clear();
             _discount = 0;
+            _lastNote = "";
             UpdateTotals();
             if (r.Remaining > 0)
             {
@@ -907,6 +946,7 @@ public class FrmKasir : ThemedForm
             case Keys.F9: Pay(); break;
             case Keys.F10: AddManualItem(); break;
             case Keys.F11: ShowLastReceipt(); break;
+            case Keys.F12: EditNote(); break;
             case Keys.Delete:
                 if (_grid.Focused && !_grid.IsCurrentCellInEditMode) DeleteLine();
                 else return;
@@ -915,7 +955,7 @@ public class FrmKasir : ThemedForm
                 if (_grid.IsCurrentCellInEditMode) { _grid.CancelEdit(); }
                 else if (_lines.Count > 0)
                 {
-                    if (ConfirmClear()) { _lines.Clear(); _discount = 0; UpdateTotals(); }
+                    if (ConfirmClear()) { _lines.Clear(); _discount = 0; _lastNote = ""; UpdateTotals(); }
                     _txtSearch.Focus();
                 }
                 else Close();

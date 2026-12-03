@@ -34,6 +34,19 @@ public class CartLine
     public long PackPrice { get; set; }
     public long Size { get; set; }                      // THICKNESS: tebal dokumen (lembar)
 
+    /// <summary>
+    /// Keterangan baris, mis. nama dokumen "Perbup 38". Tampil di depan nama di keranjang dan nota.
+    /// Baris dengan keterangan berbeda tidak digabung, sehingga rincian per dokumen terlihat di kuitansi.
+    /// </summary>
+    public string Note { get; set; } = "";
+
+    /// <summary>Nama dengan keterangan di depannya: "Perbup 38 - Fotokopi 1 sisi".</summary>
+    public string Label(string name) => string.IsNullOrWhiteSpace(Note) ? name : $"{Note.Trim()} - {name}";
+
+    /// <summary>Keterangan sama (tanpa membedakan huruf besar/kecil dan spasi tepi).</summary>
+    public bool SameNote(string? note) =>
+        string.Equals(Note.Trim(), (note ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Jumlah dalam satuan terkecil untuk barang.</summary>
     public long BaseQty => Quantity * QtyInBase;
 
