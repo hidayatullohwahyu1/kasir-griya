@@ -11,3 +11,6 @@ publish/
 *.db-wal
 *.db-shm
 error.log
+
+# aplikasi scanner punya repo sendiri (github.com/hidayatullohwahyu1/scanner-griya)
+ScannerIRA4235/
